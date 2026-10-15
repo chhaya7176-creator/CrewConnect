@@ -699,6 +699,48 @@ async def _twilio_send(to_e164: str, rank: str) -> dict:
     return {"status": getattr(msg, "status", "queued"), "sid": getattr(msg, "sid", None)}
 
 
+# ---------------- Feedback / support WhatsApp notification ----------------
+FEEDBACK_WHATSAPP_TO = "+919322225926"
+
+
+async def send_feedback_whatsapp(*, name: str, mobile: str, message: str):
+    """Notify the support WhatsApp number of a new feedback/support message.
+    Runs in DEMO mode (logs + records a simulated entry, no send/charge) until Twilio
+    credentials are configured, then sends via Twilio automatically."""
+    body = (
+        "New Smart Crewing feedback\n"
+        f"From: {name}\n"
+        f"Mobile: {mobile}\n"
+        f"Message: {message}"
+    )
+    base = {
+        "id": str(uuid.uuid4()), "to": FEEDBACK_WHATSAPP_TO, "kind": "feedback",
+        "sender_name": name, "sender_mobile": mobile, "message": message, "body": body,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if not twilio_enabled():
+        await db.wa_alerts.insert_one({**base, "status": "simulated", "mode": "demo"})
+        logger.info(f"WhatsApp DEMO feedback alert -> {FEEDBACK_WHATSAPP_TO} from {name} ({mobile})")
+        return
+    try:
+        def send_sync():
+            from twilio.rest import Client
+            c = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+            kwargs = {"to": f"whatsapp:{FEEDBACK_WHATSAPP_TO}", "body": body}
+            if TWILIO_MESSAGING_SERVICE_SID:
+                kwargs["messaging_service_sid"] = TWILIO_MESSAGING_SERVICE_SID
+            else:
+                kwargs["from_"] = TWILIO_WHATSAPP_FROM
+            return c.messages.create(**kwargs)
+
+        msg = await asyncio.to_thread(send_sync)
+        await db.wa_alerts.insert_one({**base, "status": getattr(msg, "status", "queued"),
+                                       "sid": getattr(msg, "sid", None), "mode": "live"})
+    except Exception as e:
+        logger.error(f"Twilio feedback send failed: {e}")
+        await db.wa_alerts.insert_one({**base, "status": "failed", "error": str(e), "mode": "live"})
+
+
 async def send_company_whatsapp_alert(*, company_user_id: str, to_mobile: str, rank: str,
                                       company_name: str, seeker_id: str):
     """Notify a paying company that a matching crew profile is now available.
@@ -1467,11 +1509,19 @@ async def admin_deletion_requests(admin=Depends(require_admin)):
 
 @api_router.post("/feedback")
 async def submit_feedback(fb: FeedbackIn, user=Depends(get_current_user)):
+    seeker = await db.seekers.find_one({"user_id": user["id"]}, {"_id": 0, "name": 1},
+                                       sort=[("created_at", -1)])
+    provider = await db.providers.find_one({"user_id": user["id"]}, {"_id": 0, "company_name": 1},
+                                           sort=[("created_at", -1)])
+    sender_name = (seeker or {}).get("name") or (provider or {}).get("company_name") or user.get("mobile")
     doc = fb.model_dump()
     doc["id"] = str(uuid.uuid4())
     doc["user_id"] = user["id"]
+    doc["name"] = sender_name
+    doc["mobile"] = user.get("mobile")
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     await db.feedback.insert_one(dict(doc))
+    await send_feedback_whatsapp(name=sender_name, mobile=user.get("mobile"), message=fb.message)
     return {"success": True}
 
 

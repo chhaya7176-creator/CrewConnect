@@ -156,8 +156,11 @@ export default function AdminPage() {
                     {feedback.map((f) => (
                       <div key={f.id} className="rounded-xl border border-white/10 bg-[#0A0B12] p-4" data-testid={`admin-feedback-${f.id}`}>
                         <div className="flex items-center justify-between gap-3 mb-2">
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#0066FF]/15 text-[#4d94ff] border border-[#0066FF]/30">{f.category}</span>
-                          <span className="text-[11px] font-data text-[#8A8F9E]">{f.mobile} · {f.created_at ? new Date(f.created_at).toLocaleString() : ""}</span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#0066FF]/15 text-[#4d94ff] border border-[#0066FF]/30">{f.category}</span>
+                            <span className="text-sm font-semibold text-[#F3F4F6] truncate">{f.name || "Unknown"}</span>
+                          </div>
+                          <span className="text-[11px] font-data text-[#8A8F9E] whitespace-nowrap">{f.mobile} · {f.created_at ? new Date(f.created_at).toLocaleString() : ""}</span>
                         </div>
                         <p className="text-sm text-[#F3F4F6]">{f.message}</p>
                       </div>
