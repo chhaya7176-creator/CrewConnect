@@ -29,6 +29,11 @@ db = client[os.environ['DB_NAME']]
 JWT_SECRET = os.environ.get('JWT_SECRET', 'dev_secret')
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 ADMIN_MOBILES = [m.strip() for m in os.environ.get('ADMIN_MOBILES', '').split(',') if m.strip()]
+# Environment gate. "development"/"preview" keeps the demo OTP + mock-payment flows.
+# "production" forces real providers (Twilio Verify OTP + Razorpay signature verification) and
+# makes login/payment fail safely when those providers are not configured.
+APP_ENV = os.environ.get('APP_ENV', 'development').strip().lower()
+IS_PRODUCTION = APP_ENV in ('production', 'prod')
 
 # ---------------- DPDP (India Digital Personal Data Protection Act) ----------------
 ACTIVE_FILTER = {"deletion_requested": {"$ne": True}}  # exclude records with a pending DPDP deletion request
@@ -310,7 +315,15 @@ async def request_otp(req: OTPRequest):
     digits = "".join(c for c in req.mobile if c.isdigit())
     if len(digits) < 10 or len(digits) > 15:
         raise HTTPException(status_code=400, detail="Mobile number must be 10–15 digits")
-    otp = "123456"  # simulated OTP for demo
+    if IS_PRODUCTION:
+        # Production: a real OTP provider is mandatory. No hardcoded OTP, no OTP in the response.
+        if not otp_provider_enabled():
+            raise HTTPException(status_code=503,
+                                detail="Login is temporarily unavailable. Please try again later.")
+        await _send_otp_via_provider(req.mobile)
+        return {"success": True, "message": "OTP sent"}
+    # Preview/development only: simulated OTP returned so the UI can show it.
+    otp = "123456"  # simulated OTP for demo (non-production only)
     key = mobile_key(req.mobile)
     await db.otps.update_one(
         {"mobile_key": key},
@@ -345,10 +358,18 @@ async def attribute_referral(ref_code: str, new_user_id: str):
 @api_router.post("/auth/verify-otp")
 async def verify_otp(req: OTPVerify):
     key = mobile_key(req.mobile)
-    record = await db.otps.find_one({"mobile_key": key}, {"_id": 0}) \
-        or await db.otps.find_one({"mobile": req.mobile}, {"_id": 0})
-    if not record or record["otp"] != req.otp:
-        raise HTTPException(status_code=400, detail="Invalid OTP")
+    if IS_PRODUCTION:
+        # Production: validate against the real OTP provider only. Never accept a demo OTP.
+        if not otp_provider_enabled():
+            raise HTTPException(status_code=503,
+                                detail="Login is temporarily unavailable. Please try again later.")
+        if not await _verify_otp_via_provider(req.mobile, req.otp):
+            raise HTTPException(status_code=400, detail="Invalid OTP")
+    else:
+        record = await db.otps.find_one({"mobile_key": key}, {"_id": 0}) \
+            or await db.otps.find_one({"mobile": req.mobile}, {"_id": 0})
+        if not record or record["otp"] != req.otp:
+            raise HTTPException(status_code=400, detail="Invalid OTP")
     # Look up user by canonical key first, then fall back to legacy exact-mobile match.
     user = await db.users.find_one({"mobile_key": key}, {"_id": 0}) \
         or await db.users.find_one({"mobile": req.mobile}, {"_id": 0})
@@ -622,11 +643,47 @@ TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
 TWILIO_WHATSAPP_FROM = os.environ.get("TWILIO_WHATSAPP_FROM")
 TWILIO_MESSAGING_SERVICE_SID = os.environ.get("TWILIO_MESSAGING_SERVICE_SID")
 TWILIO_CONTENT_SID = os.environ.get("TWILIO_CONTENT_SID")
+TWILIO_VERIFY_SERVICE_SID = os.environ.get("TWILIO_VERIFY_SERVICE_SID")
 
 
 def twilio_enabled() -> bool:
     return bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN
                 and (TWILIO_WHATSAPP_FROM or TWILIO_MESSAGING_SERVICE_SID))
+
+
+def otp_provider_enabled() -> bool:
+    """A real OTP provider (Twilio Verify) is considered configured only when all three
+    secrets are present. Used to gate production login."""
+    return bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SERVICE_SID)
+
+
+async def _send_otp_via_provider(mobile: str):
+    """Send a one-time passcode via Twilio Verify (production OTP provider)."""
+    to = to_e164(mobile)
+
+    def _send():
+        from twilio.rest import Client
+        c = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+        return c.verify.v2.services(TWILIO_VERIFY_SERVICE_SID).verifications.create(to=to, channel="sms")
+
+    await asyncio.to_thread(_send)
+
+
+async def _verify_otp_via_provider(mobile: str, code: str) -> bool:
+    """Check a one-time passcode via Twilio Verify. Returns True only when approved."""
+    to = to_e164(mobile)
+
+    def _check():
+        from twilio.rest import Client
+        c = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+        return c.verify.v2.services(TWILIO_VERIFY_SERVICE_SID).verification_checks.create(to=to, code=code)
+
+    try:
+        res = await asyncio.to_thread(_check)
+        return getattr(res, "status", "") == "approved"
+    except Exception as e:
+        logger.error(f"OTP provider verification error: {e}")
+        return False
 
 
 async def is_subscribed(user_id: str) -> bool:
@@ -1104,6 +1161,10 @@ async def create_order(body: OrderIn, user=Depends(get_current_user)):
             "amount": amount * 100, "currency": "INR", "payment_capture": 1,
             "receipt": f"{body.purpose[:12]}-{uuid.uuid4().hex[:8]}"}))
         order_id, mock = order["id"], False
+    elif IS_PRODUCTION:
+        # Production must never create mock/demo payment orders.
+        raise HTTPException(status_code=503,
+                            detail="Payments are temporarily unavailable. Please try again later.")
     else:
         order_id, mock = f"order_mock_{uuid.uuid4().hex[:14]}", True
     await db.payments.insert_one({"user_id": user["id"], "type": body.purpose, "amount": amount,
@@ -1121,7 +1182,18 @@ async def verify_payment(body: VerifyIn, user=Depends(get_current_user)):
     rec = await db.payments.find_one({"order_id": body.order_id, "user_id": user["id"]}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Order not found")
-    if razorpay_enabled() and not rec.get("mock"):
+    if IS_PRODUCTION:
+        # Production: real Razorpay signature verification is mandatory; mock/demo orders are rejected.
+        if not razorpay_enabled() or rec.get("mock"):
+            raise HTTPException(status_code=400, detail="Payment verification failed")
+        try:
+            await asyncio.to_thread(lambda: _rzp_client().utility.verify_payment_signature({
+                "razorpay_order_id": body.order_id,
+                "razorpay_payment_id": body.razorpay_payment_id,
+                "razorpay_signature": body.razorpay_signature}))
+        except Exception:
+            raise HTTPException(status_code=400, detail="Payment verification failed")
+    elif razorpay_enabled() and not rec.get("mock"):
         try:
             await asyncio.to_thread(lambda: _rzp_client().utility.verify_payment_signature({
                 "razorpay_order_id": body.order_id,
