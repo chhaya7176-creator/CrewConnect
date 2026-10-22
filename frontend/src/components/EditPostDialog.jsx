@@ -7,8 +7,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatDateInput } from "@/lib/formatDate";
+import { Textarea } from "@/components/ui/textarea";
+import { Sparkles } from "lucide-react";
 
 const PRIORITIES = ["Mandatory", "Preferred"];
+
+// Local fallback so the review step always shows a summary, even if the AI call is slow/unavailable.
+const localSummary = (role, d = {}) => {
+  const coc = Array.isArray(d.coc) ? d.coc.join(", ") : d.coc;
+  if (role === "seeker")
+    return `${d.rank || "Seafarer"} with ${d.sea_time || ""} of sea time on ${d.vessel_type || ""} vessels. COC: ${coc || "—"}. US Visa: ${d.us_visa || "—"}. Available from ${d.availability || "—"}.`.replace(/\s+/g, " ").trim();
+  return `Seeking a ${d.rank || "crew"} for ${d.vessel_type || ""} vessels with ${d.sea_time || ""} experience. Preferred COC: ${coc || "—"}. US Visa: ${d.us_visa || "—"}. Joining: ${d.availability || "—"}.`.replace(/\s+/g, " ").trim();
+};
 
 const Fld = ({ label, children }) => (
   <div className="space-y-1.5">
@@ -35,6 +45,10 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
   const [form, setForm] = useState({});
   const [coc, setCoc] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("edit");
+  const [summary, setSummary] = useState("");
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const role = isCompany ? "provider" : "seeker";
 
   useEffect(() => {
     if (open) api.get("/config").then((r) => setCfg(r.data)).catch(() => {});
@@ -44,11 +58,29 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
     if (open && post) {
       setForm({ ...post });
       setCoc(Array.isArray(post.coc) ? post.coc : post.coc ? [post.coc] : []);
+      setMode("edit");
+      setSummary("");
     }
   }, [open, post]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const toggleCoc = (c) => setCoc((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
+
+  // After all fields are filled/edited, generate an auto summary for the user to review
+  // and confirm. The post/profile goes live only after confirmation (the save() step).
+  const goToReview = async () => {
+    const data = { ...form, coc: isCompany ? (coc.length ? coc : ["Any"]) : (coc[0] || form.coc) };
+    setLoadingSummary(true);
+    setMode("review");
+    try {
+      const res = await api.post("/ai/summary", { role, data });
+      setSummary(res.data.summary || localSummary(role, data));
+    } catch (e) {
+      setSummary(localSummary(role, data));
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
 
   const save = async () => {
     setBusy(true);
@@ -62,7 +94,7 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
           mobile: form.mobile, consent: true, company_name: form.company_name,
           email: form.email, availability: form.availability,
           availability_priority: form.availability_priority || "Preferred",
-          summary: form.summary || "",
+          summary: summary || form.summary || "",
           vessel_name: form.vessel_name || "",
           port: form.port || "",
           rpsl_number: form.rpsl_number || "",
@@ -74,7 +106,7 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
           rank: form.rank, vessel_type: form.vessel_type, sea_time: form.sea_time,
           coc: coc[0] || form.coc, us_visa: form.us_visa, other_visa: form.other_visa || "",
           mobile: form.mobile, consent: true, name: form.name, email: form.email,
-          availability: form.availability, summary: form.summary || "",
+          availability: form.availability, summary: summary || form.summary || "",
         };
         await api.put(`/seeker/profile/${post.id}`, payload);
       }
@@ -98,10 +130,11 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
         <DialogHeader>
           <DialogTitle className="font-heading font-extrabold text-2xl">Correct your details</DialogTitle>
           <DialogDescription className="text-[#8A8F9E]">
-            Update the information you submitted. Changes take effect on your matches immediately.
+            Update the information you submitted, then review the auto-generated summary. Changes go live only after you confirm.
           </DialogDescription>
         </DialogHeader>
 
+        {mode === "edit" && (
         <div className="grid sm:grid-cols-2 gap-4 pt-1">
           {!isCompany ? (
             <Fld label="Full name">
@@ -187,12 +220,40 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
             </>
           )}
         </div>
+        )}
+
+        {mode === "review" && (
+          <div className="space-y-3 pt-1" data-testid="edit-review">
+            <div className="flex items-center gap-2 text-sm text-[#DFFF00]">
+              <Sparkles className="w-4 h-4" /> AI-generated summary — review & confirm
+            </div>
+            <Textarea
+              className="bg-black/30 border-white/10 min-h-[150px]"
+              value={loadingSummary ? "Generating your summary..." : summary}
+              onChange={(e) => setSummary(e.target.value)}
+              disabled={loadingSummary}
+              data-testid="edit-summary-textarea"
+            />
+            <p className="text-xs text-[#8A8F9E]">Please review the summary above. Your changes go live only after you confirm.</p>
+          </div>
+        )}
 
         <DialogFooter className="pt-2">
-          <Button variant="outline" className="rounded-full border-white/15 bg-transparent" onClick={() => onOpenChange(false)} data-testid="edit-cancel-btn">Cancel</Button>
-          <Button className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full" disabled={busy} onClick={save} data-testid="edit-save-btn">
-            {busy ? "Saving..." : "Save changes"}
-          </Button>
+          {mode === "edit" ? (
+            <>
+              <Button variant="outline" className="rounded-full border-white/15 bg-transparent" onClick={() => onOpenChange(false)} data-testid="edit-cancel-btn">Cancel</Button>
+              <Button className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full" onClick={goToReview} data-testid="edit-review-btn">
+                Review summary
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" className="rounded-full border-white/15 bg-transparent" disabled={busy} onClick={() => setMode("edit")} data-testid="edit-back-btn">Back to edit</Button>
+              <Button className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full" disabled={busy || loadingSummary || !summary} onClick={save} data-testid="edit-confirm-save-btn">
+                {busy ? "Saving..." : "Confirm & save"}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
