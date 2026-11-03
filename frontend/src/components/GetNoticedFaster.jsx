@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
+import { payFor } from "@/lib/pay";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,11 +52,11 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
   const pay = async () => {
     setBusy(true);
     try {
-      await api.post("/get-noticed/pay");
-      toast.success("Boosted! You're now promoted (₹499 — demo)");
+      await payFor("get_noticed");
+      toast.success("Boosted! You're now promoted");
       load();
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Payment failed");
+      toast.error(e.response?.data?.detail || e.message || "Payment failed");
     } finally { setBusy(false); }
   };
 
@@ -100,7 +101,7 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
         <h3 className="font-heading font-extrabold text-xl text-white">Get noticed faster</h3>
       </div>
       <p className="text-sm text-[#E7EAF0] leading-relaxed mb-5">
-        Unlock to <b className="text-white">(a)</b> have your profile <b className="text-white">actively sent to the WhatsApp &amp; email of companies</b> seeking your experience, and <b className="text-white">(b) see which companies</b> your profile has been shared with.
+        Unlock to <b className="text-white">(a)</b> have your profile <b className="text-white">actively sent to the WhatsApp of companies</b> seeking your experience, and <b className="text-white">(b) see which companies</b> your profile has been shared with.
       </p>
 
       {/* Option 1 — Pay */}

@@ -28,7 +28,8 @@ export async function payFor(purpose, { seeker_id } = {}) {
       currency: order.currency,
       order_id: order.order_id,
       name: "Smart Crewing",
-      description: purpose === "subscription" ? "Annual plan (₹1,99,000)" : "Unlock crew contact (₹29)",
+      description: purpose === "subscription" ? "Annual plan (₹1,99,000)"
+        : purpose === "get_noticed" ? "Boost profile (₹499)" : "Unlock crew contact (₹29)",
       prefill: order.prefill,
       theme: { color: "#FF5A00" },
       handler: async (resp) => {

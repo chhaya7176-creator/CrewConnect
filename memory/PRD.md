@@ -121,8 +121,13 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — ₹499 Boost via Razorpay + production gates
+- ₹499 "Get noticed faster" now uses `payFor("get_noticed")` → `/pay/create-order` + `/pay/verify` (Razorpay; mock in dev only). Boost applied in `_apply_get_noticed()`.
+- Legacy mock endpoints `/boost-profile`, `/referral/claim`, `/register/pay`, `/get-noticed/pay` return 403 when APP_ENV=production.
+- Card text now says "WhatsApp of companies" (email removed). Not tested per user request.
+
 ## Known / Backlog
-- Real UPI/QR + card payments for ₹499 need an India gateway (Razorpay recommended, or user's own Indian Stripe key) — currently MOCK.
+- ₹499 boost needs RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET to take real payments (mock in preview).
 - Real automated WhatsApp/email outbound to companies needs WhatsApp Business API + Resend — currently SIMULATED (shows matching companies).
 - Dead `EligibilityGate` code remains in Matches.jsx (not rendered) — safe to delete later.
 

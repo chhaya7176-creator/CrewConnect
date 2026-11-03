@@ -1082,6 +1082,7 @@ class UnlockRequest(BaseModel):
 FREE_UNLOCKS = 5  # first 5 matched crew contacts free per company, then ₹29 each
 UNLOCK_PRICE = 29
 SUBSCRIPTION_PRICE = 199000
+GET_NOTICED_PRICE = 499
 
 
 async def _do_unlock(user_id: str, seeker_id: str, amount: int):
@@ -1147,12 +1148,26 @@ class VerifyIn(BaseModel):
 
 
 def _amount_for(purpose: str) -> int:
+    if purpose == "get_noticed":
+        return GET_NOTICED_PRICE
     return SUBSCRIPTION_PRICE if purpose == "subscription" else UNLOCK_PRICE
+
+
+async def _apply_get_noticed(user_id: str):
+    await db.users.update_one({"id": user_id}, {"$set": {"reg_paid": True}})
+    await db.seekers.update_many({"user_id": user_id}, {"$set": {"boosted": True}})
+    for s in await db.seekers.find({"user_id": user_id}, {"_id": 0}).to_list(100):
+        await notify_companies_of_seeker(s)
+
+
+def _block_mock_in_production():
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="This action requires a verified payment.")
 
 
 @api_router.post("/pay/create-order")
 async def create_order(body: OrderIn, user=Depends(get_current_user)):
-    if body.purpose not in ("cv_unlock", "subscription"):
+    if body.purpose not in ("cv_unlock", "subscription", "get_noticed"):
         raise HTTPException(status_code=400, detail="Invalid purpose")
     amount = _amount_for(body.purpose)
     now = datetime.now(timezone.utc).isoformat()
@@ -1212,6 +1227,9 @@ async def verify_payment(body: VerifyIn, user=Depends(get_current_user)):
         await _do_unlock(user["id"], body.seeker_id, UNLOCK_PRICE)
         return {"success": True, "purpose": "cv_unlock", "amount": UNLOCK_PRICE,
                 "cv": redact_seeker(seeker, True)}
+    if body.purpose == "get_noticed":
+        await _apply_get_noticed(user["id"])
+        return {"success": True, "purpose": "get_noticed", "amount": GET_NOTICED_PRICE, "eligible": True}
     expiry = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
     await db.users.update_one({"id": user["id"]}, {"$set": {"subscribed": True, "subscription_expiry": expiry}})
     prov = await db.providers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)]) or {}
@@ -1384,6 +1402,7 @@ async def download_cv(seeker_id: str, user=Depends(get_current_user)):
 
 @api_router.post("/boost-profile")
 async def boost_profile(user=Depends(get_current_user)):
+    _block_mock_in_production()
     seeker = await db.seekers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)])
     if not seeker:
         raise HTTPException(status_code=404, detail="No profile to boost")
@@ -1424,6 +1443,7 @@ async def referral_share(body: ShareIn, user=Depends(get_current_user)):
 
 @api_router.post("/referral/claim")
 async def referral_claim(user=Depends(get_current_user)):
+    _block_mock_in_production()
     u = await db.users.find_one({"id": user["id"]}, {"_id": 0})
     g, c = u.get("ref_group_shares", 0), u.get("ref_contact_shares", 0)
     if g >= 2 or c >= 20:
@@ -1435,6 +1455,7 @@ async def referral_claim(user=Depends(get_current_user)):
 
 @api_router.post("/register/pay")
 async def register_pay(user=Depends(get_current_user)):
+    _block_mock_in_production()
     u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
     if u.get("reg_paid"):
         return {"success": True, "amount": 100, "reg_paid": True, "already": True}
@@ -1446,13 +1467,11 @@ async def register_pay(user=Depends(get_current_user)):
 
 @api_router.post("/get-noticed/pay")
 async def get_noticed_pay(user=Depends(get_current_user)):
-    """Mock ₹499 'Get noticed faster' unlock — promotes the seafarer's profile."""
-    await db.users.update_one({"id": user["id"]}, {"$set": {"reg_paid": True}})
-    await db.seekers.update_many({"user_id": user["id"]}, {"$set": {"boosted": True}})
+    """Legacy mock ₹499 unlock (dev only); real payments use /pay/create-order purpose=get_noticed."""
+    _block_mock_in_production()
     await db.payments.insert_one({"user_id": user["id"], "type": "get_noticed_faster", "amount": 499,
                                   "at": datetime.now(timezone.utc).isoformat()})
-    for s in await db.seekers.find({"user_id": user["id"]}, {"_id": 0}).to_list(100):
-        await notify_companies_of_seeker(s)
+    await _apply_get_noticed(user["id"])
     return {"success": True, "amount": 499, "eligible": True}
 
 
