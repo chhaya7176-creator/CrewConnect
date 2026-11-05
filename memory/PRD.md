@@ -121,6 +121,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — Brand lockup + WhatsApp share card
+- Navbar & Home hero: anchor + centred CrewingConnect / Smart Crewing (blue #3B9AC4) / teal pill "CREW · MATCH · SAIL" (#3AAFA9), per user's image.
+- `public/og-card.png` (1200x630, cropped from user's upload) + og:/twitter: meta in index.html using `%REACT_APP_BACKEND_URL%/og-card.png` → WhatsApp link preview for referral links.
+
 ## Change (2026-06) — Rebrand to CrewingConnect
 - All "Smart Crewing" text → "CrewingConnect" (UI, WhatsApp texts, Razorpay name, CV PDFs, backend messages, page title). Navbar + Home hero: CrewingConnect / Smart Crewing (tagline) / Crew · Match · Sail.
 

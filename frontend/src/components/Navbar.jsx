@@ -17,10 +17,10 @@ export const Navbar = ({ onLogin }) => {
           <div className="w-9 h-9 rounded-lg bg-[#FF5A00] flex items-center justify-center group-hover:-translate-y-0.5 transition-transform">
             <Anchor className="w-5 h-5 text-white" strokeWidth={2.5} />
           </div>
-          <div className="leading-none">
-            <div className="font-heading font-extrabold text-lg tracking-tight whitespace-nowrap" data-testid="brand-name">CrewingConnect</div>
-            <div className="text-[11px] font-semibold text-[#FF7A2E] tracking-wide" data-testid="brand-tagline">Smart Crewing</div>
-            <div className="hidden sm:block text-[9px] font-data text-[#8A8F9E] tracking-widest uppercase">Crew · Match · Sail</div>
+          <div className="leading-tight text-center">
+            <div className="font-heading font-extrabold text-lg tracking-tight whitespace-nowrap text-white" data-testid="brand-name">CrewingConnect</div>
+            <div className="text-[11px] font-semibold text-[#3B9AC4]" data-testid="brand-tagline">Smart Crewing</div>
+            <div className="hidden sm:inline-block mt-0.5 px-2 rounded-full bg-[#3AAFA9] text-white text-[8px] font-bold tracking-widest uppercase leading-[14px]">Crew · Match · Sail</div>
           </div>
         </Link>
 

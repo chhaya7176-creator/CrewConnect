@@ -35,12 +35,12 @@ export default function Home() {
         {/* Left: branding */}
         <div className="order-2 lg:order-1">
           <div className="relative rounded-2xl overflow-hidden border border-white/10 mb-6 p-6 sm:p-10 bg-gradient-to-r from-black/45 to-transparent backdrop-blur-[2px]">
-            <div className="mb-3">
-              <div className="font-heading font-extrabold text-2xl sm:text-3xl text-white" data-testid="home-brand-name">CrewingConnect</div>
-              <div className="text-sm font-semibold text-[#FF7A2E]" data-testid="home-brand-tagline">Smart Crewing</div>
-            </div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF5A00]/25 border border-[#FF5A00]/50 text-[#FF7A2E] text-xs font-data uppercase tracking-widest mb-3">
-              Crew · Match · Sail
+            <div className="mb-4 inline-flex flex-col items-center text-center">
+              <div className="font-heading font-extrabold text-3xl sm:text-4xl text-white" data-testid="home-brand-name">CrewingConnect</div>
+              <div className="text-base sm:text-lg font-semibold text-[#3B9AC4]" data-testid="home-brand-tagline">Smart Crewing</div>
+              <div className="mt-2 px-4 py-1 rounded-full bg-[#3AAFA9] text-white text-xs font-bold uppercase tracking-widest">
+                Crew · Match · Sail
+              </div>
             </div>
             <h1 className="font-heading font-extrabold text-4xl sm:text-5xl lg:text-6xl leading-[0.95] max-w-2xl drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]">
               The fastest way to crew your vessel.
