@@ -12,6 +12,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { FreeLaunchCountdown } from "@/components/FreeLaunchCountdown";
+import { useStrikePrices, strikeCls } from "@/lib/pricing";
 import { useAuth } from "@/context/AuthContext";
 import { Users, FileText, Navigation, History, Rocket, IndianRupee, MessageSquareWarning, FileScan, Globe, ClipboardList, Bookmark, Pencil, Ship } from "lucide-react";
 import { EditPostDialog } from "@/components/EditPostDialog";
@@ -21,6 +23,7 @@ import { CrewPlanner } from "@/components/CrewPlanner";
 
 export default function Dashboard() {
   const { user, loading } = useAuth();
+  const strike = useStrikePrices();
   const navigate = useNavigate();
   const [loginOpen, setLoginOpen] = useState(false);
   const [data, setData] = useState(null);
@@ -86,11 +89,13 @@ export default function Dashboard() {
             >
               <Rocket className="w-4 h-4" />
               {seekerProfile.boosted ? "Promoted ✓" : (
-                <>Get Noticed Faster · <span className="line-through decoration-[#FF3B30] decoration-2 font-extrabold">₹499</span> <span className="font-extrabold">FREE</span></>
+                <>Get Noticed Faster · <span className={`${strikeCls(strike, "decoration-2")} font-extrabold`}>₹499</span> <span className="font-extrabold">FREE</span></>
               )}
             </Button>
           )}
         </div>
+
+        {providerReq && <FreeLaunchCountdown />}
 
         {/* Overview stat cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">

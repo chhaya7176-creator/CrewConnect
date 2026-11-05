@@ -3,13 +3,15 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Crown, Megaphone, Gift } from "lucide-react";
+import { Crown, Megaphone, Gift, MessageCircle } from "lucide-react";
+import { useStrikePrices, strikeCls, UPGRADE_WA } from "@/lib/pricing";
 
 export const CompanyPlan = () => {
   const [st, setSt] = useState(null);
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
   const [busy, setBusy] = useState(false);
+  const strike = useStrikePrices();
 
   const load = () =>
     api.get("/company/status").then((r) => {
@@ -44,6 +46,10 @@ export const CompanyPlan = () => {
           Contact unlocks included · {st.downloads_today}/{st.download_limit} CVs downloaded today.
           {st.subscription_expiry ? ` Free until ${String(st.subscription_expiry).slice(0, 10)}.` : ""}
         </p>
+        <div className="mt-3 inline-flex items-baseline gap-2 rounded-xl bg-black/30 border border-[#25D366]/40 px-4 py-2" data-testid="company-card-days-left">
+          <span className="font-heading font-extrabold text-3xl text-[#25D366]">{st.free_launch_days_left}</span>
+          <span className="text-sm font-bold text-white">day{st.free_launch_days_left === 1 ? "" : "s"} left in your free month</span>
+        </div>
       </div>
     );
   }
@@ -77,24 +83,36 @@ export const CompanyPlan = () => {
           <Crown className="w-4 h-4 text-[#FF9933]" /> Company plan
         </div>
         <div
-          className="font-heading font-extrabold text-4xl sm:text-5xl text-white line-through decoration-[#FF3B30] decoration-[4px]"
+          className={`font-heading font-extrabold text-4xl sm:text-5xl text-white ${strikeCls(strike, "decoration-[4px]")}`}
           data-testid="launch-original-price"
         >
-          ₹4,999/month
+          ₹9,999/month
         </div>
+        {st.free_launch_ended ? (
+          <>
+            <p className="mt-3 text-xl sm:text-2xl font-extrabold text-[#FF3B30]" data-testid="company-card-ended-text">Your free month has ended</p>
+            <p className="mt-2 text-sm text-[#C9CFDA]">Upgrade to keep unlocking crew contacts and downloading CVs.</p>
+            <Button asChild className="mt-5 w-full sm:w-auto rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold text-base h-12 px-8 gap-2" data-testid="company-card-upgrade-btn">
+              <a href={UPGRADE_WA} target="_blank" rel="noreferrer"><MessageCircle className="w-5 h-5" /> Upgrade — contact us</a>
+            </Button>
+          </>
+        ) : (
+        <>
         <p className="mt-3 text-xl sm:text-2xl font-extrabold text-[#25D366]" data-testid="launch-offer-text">
           FREE for 1 month — Limited Launch Offer
         </p>
         <p className="mt-2 text-sm text-[#C9CFDA]">Contact unlocks included · 10 CV downloads per day · no payment needed</p>
         <Button
           className="mt-5 w-full sm:w-auto rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold text-base h-12 px-8 gap-2"
-          disabled={busy || st.free_launch_used}
+          disabled={busy}
           onClick={startFree}
           data-testid="get-started-free-btn"
         >
           <Gift className="w-5 h-5" />
-          {busy ? "Activating..." : st.free_launch_used ? "Free month already used" : "Get Started Free"}
+          {busy ? "Activating..." : "Get Started Free"}
         </Button>
+        </>
+        )}
       </div>
     </div>
   );

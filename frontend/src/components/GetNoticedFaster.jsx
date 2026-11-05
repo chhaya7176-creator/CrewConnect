@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
+import { useStrikePrices, strikeCls } from "@/lib/pricing";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { ShareProgressRing } from "@/components/ShareProgressRing";
 export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
   const [elig, setElig] = useState(null);
   const [companies, setCompanies] = useState([]);
+  const strike = useStrikePrices();
   const link = `${window.location.origin}/?ref=${referralCode || ""}`;
 
   const load = async () => {
@@ -128,7 +130,7 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
         <div className="text-sm font-semibold mb-1 text-white">Boost profile</div>
         <p className="text-xs text-[#C9CFDA] mb-3">Paid boosts are paused during launch — share your link above to unlock it free.</p>
         <Button variant="outline" className="w-full h-auto py-2 rounded-full border-white/15 bg-transparent hover:bg-white/5 flex-col gap-0" onClick={nudgeShare} data-testid="gnf-pay-btn">
-          <span className="flex items-center gap-1 text-lg font-extrabold text-white line-through decoration-[#FF3B30] decoration-[3px]" data-testid="gnf-boost-original-price"><IndianRupee className="w-4 h-4" />499</span>
+          <span className={`flex items-center gap-1 text-lg font-extrabold text-white ${strikeCls(strike)}`} data-testid="gnf-boost-original-price"><IndianRupee className="w-4 h-4" />499</span>
           <span className="text-xs font-bold text-[#25D366]" data-testid="gnf-boost-free-text">FREE during launch</span>
         </Button>
       </div>

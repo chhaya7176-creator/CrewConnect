@@ -121,6 +121,11 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — Free-month countdown + admin strikethrough toggle
+- `FreeLaunchCountdown.jsx` on company dashboard + days-left badge on CompanyPlan card ("N days left in your free month"). After expiry: "Your free month has ended" + "Upgrade — contact us" (WhatsApp +919322225926, no payment).
+- `/company/status` adds `free_launch_days_left`, `free_launch_ended`.
+- Company price now ~~₹9,999/month~~. Admin toggle (AdminPage) → `POST /api/admin/pricing {strike_prices}`; `/config.strike_prices` drives strikethrough on ₹9,999, ₹499, ₹29 via `lib/pricing.js`. Not tested per user.
+
 ## Change (2026-06) — Crew-card unlock: Get Started Free
 - Matches.jsx: companies that haven't claimed the free month see ~~₹29~~ (large, red strike) + "Get Started Free" on every crew card → claims `/company/free-launch`. Not tested per user.
 

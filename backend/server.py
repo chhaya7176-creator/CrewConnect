@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import math
 import io
 import re
 import json
@@ -162,7 +163,9 @@ US_VISA_PROVIDER = ["Must Have", "Preferred", "Not Required"]
 
 @api_router.get("/config")
 async def get_config():
+    pricing = await db.settings.find_one({"key": "pricing"}, {"_id": 0}) or {}
     return {
+        "strike_prices": pricing.get("strike_prices", True),
         "ranks": RANKS,
         "crew_planner_ranks": CREW_PLANNER_RANKS,
         "vessel_types": VESSEL_TYPES,
@@ -1261,7 +1264,13 @@ async def company_status(user=Depends(get_current_user)):
     dl = await db.cv_downloads.count_documents({"user_id": user["id"], "day": today})
     banner = await db.banners.find_one({"user_id": user["id"]}, {"_id": 0})
     u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
+    days_left = 0
+    if sub and u.get("free_launch") and u.get("subscription_expiry"):
+        exp = datetime.fromisoformat(u["subscription_expiry"])
+        days_left = max(0, math.ceil((exp - datetime.now(timezone.utc)).total_seconds() / 86400))
     return {"subscribed": sub, "subscription_expiry": u.get("subscription_expiry"),
+            "free_launch_days_left": days_left,
+            "free_launch_ended": bool(u.get("free_launch_used")) and not sub,
             "free_unlocks_left": max(0, FREE_UNLOCKS - used), "unlock_price": UNLOCK_PRICE,
             "subscription_price": SUBSCRIPTION_PRICE, "downloads_today": dl,
             "download_limit": _download_limit(u), "free_launch": bool(u.get("free_launch")),
@@ -2143,6 +2152,16 @@ def build_cv_pdf(data: dict) -> bytes:
 
 
 # ---------------- Admin ----------------
+class PricingIn(BaseModel):
+    strike_prices: bool
+
+
+@api_router.post("/admin/pricing")
+async def admin_set_pricing(body: PricingIn, admin=Depends(require_admin)):
+    await db.settings.update_one({"key": "pricing"}, {"$set": {"strike_prices": body.strike_prices}}, upsert=True)
+    return {"strike_prices": body.strike_prices}
+
+
 @api_router.get("/admin/feedback")
 async def admin_list_feedback(admin=Depends(require_admin)):
     items = await db.feedback.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)

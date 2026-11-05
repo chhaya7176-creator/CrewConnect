@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useStrikePrices, strikeCls } from "@/lib/pricing";
 import { Empty } from "@/pages/Dashboard";
 import { Lock, Unlock, IndianRupee, Ship, Building2, Anchor, MessageCircle, Share2, Users, CheckCircle2, Gift, Lightbulb, Download, X } from "lucide-react";
 import { payFor } from "@/lib/pay";
@@ -240,6 +241,7 @@ const CompanyAlerts = () => {
 export const Matches = ({ browse = false, companyId = null, onChange }) => {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(null);
+  const strike = useStrikePrices();
   const navigate = useNavigate();
 
   const [status, setStatus] = useState(null);
@@ -393,7 +395,7 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
               </div>
             ) : (status && !status.subscribed && !status.free_launch_used) ? (
               <div className="flex items-center gap-3" data-testid={`free-launch-unlock-${c.id}`}>
-                <span className="font-heading font-extrabold text-2xl text-white line-through decoration-[#FF3B30] decoration-[3px] shrink-0" data-testid={`unlock-original-price-${c.id}`}>₹29</span>
+                <span className={`font-heading font-extrabold text-2xl text-white ${strikeCls(strike)} shrink-0`} data-testid={`unlock-original-price-${c.id}`}>₹29</span>
                 <Button
                   className="flex-1 bg-[#25D366] hover:bg-[#1da851] text-black font-bold rounded-full gap-2"
                   disabled={busy === c.id}

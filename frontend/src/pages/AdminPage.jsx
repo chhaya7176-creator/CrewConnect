@@ -5,6 +5,7 @@ import { LoginDialog } from "@/components/LoginDialog";
 import { CVEditor } from "@/components/CVEditor";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { Users, Building2, FileText, FileScan, MessageSquare, Ship, ChevronRight, ShieldCheck, ArrowLeft, Trash2 } from "lucide-react";
 
@@ -18,6 +19,17 @@ export default function AdminPage() {
   const [view, setView] = useState("cvs");
   const [selected, setSelected] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [strike, setStrike] = useState(true);
+
+  useEffect(() => { api.get("/config").then((r) => setStrike(r.data?.strike_prices !== false)).catch(() => {}); }, []);
+
+  const toggleStrike = async () => {
+    try {
+      const r = await api.post("/admin/pricing", { strike_prices: !strike });
+      setStrike(r.data.strike_prices);
+      toast.success(r.data.strike_prices ? "Strikethrough turned on" : "Strikethrough removed across the app");
+    } catch (e) { toast.error(e.response?.data?.detail || "Could not update"); }
+  };
 
   const loadAdmin = () => {
     api.get("/admin/stats").then((r) => setStats(r.data)).catch(() => {});
@@ -66,7 +78,21 @@ export default function AdminPage() {
         <div className="flex items-center gap-2 text-[#DFFF00] text-xs font-data uppercase tracking-widest mb-1">
           <ShieldCheck className="w-4 h-4" /> Admin Console
         </div>
-        <h1 className="font-heading font-extrabold text-3xl sm:text-4xl mb-6">Smart Crewing — Team</h1>
+        <h1 className="font-heading font-extrabold text-3xl sm:text-4xl mb-4">Smart Crewing — Team</h1>
+
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0A0B12] px-4 py-3 mb-6" data-testid="admin-pricing-toggle">
+          <div className="flex-1 min-w-[220px] text-sm">
+            <div className="font-semibold text-white">Launch prices strikethrough: {strike ? "ON" : "OFF"}</div>
+            <div className="text-xs text-[#8A8F9E]">Controls the red line through ₹9,999/month, ₹499 and ₹29 across the app. Review after 30 days.</div>
+          </div>
+          <Button
+            onClick={toggleStrike}
+            className={`rounded-full font-semibold ${strike ? "bg-[#FF3B30] hover:bg-[#d93228]" : "bg-[#25D366] hover:bg-[#1da851] text-black"}`}
+            data-testid="admin-toggle-strike-btn"
+          >
+            {strike ? "Remove strikethrough" : "Turn strikethrough back on"}
+          </Button>
+        </div>
 
         <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-6">
           {STAT_CARDS.map((s) => (
