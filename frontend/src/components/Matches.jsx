@@ -257,6 +257,17 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
     return () => { window.removeEventListener("mc-status-changed", refresh); window.removeEventListener("focus", refresh); };
   }, []);
 
+  const startFree = async (id) => {
+    setBusy(id);
+    try {
+      await api.post("/company/free-launch");
+      toast.success("Free launch month activated — contact unlocks included!");
+      window.dispatchEvent(new Event("mc-status-changed"));
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Could not start free offer");
+    } finally { setBusy(null); }
+  };
+
   const unlock = async (id) => {
     setBusy(id);
     try {
@@ -379,6 +390,18 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
                     <Download className="w-4 h-4" />
                   </Button>
                 )}
+              </div>
+            ) : (status && !status.subscribed && !status.free_launch_used) ? (
+              <div className="flex items-center gap-3" data-testid={`free-launch-unlock-${c.id}`}>
+                <span className="font-heading font-extrabold text-2xl text-white line-through decoration-[#FF3B30] decoration-[3px] shrink-0" data-testid={`unlock-original-price-${c.id}`}>₹29</span>
+                <Button
+                  className="flex-1 bg-[#25D366] hover:bg-[#1da851] text-black font-bold rounded-full gap-2"
+                  disabled={busy === c.id}
+                  onClick={() => startFree(c.id)}
+                  data-testid={`get-started-free-unlock-btn-${c.id}`}
+                >
+                  <Unlock className="w-4 h-4" /> {busy === c.id ? "Activating..." : "Get Started Free"}
+                </Button>
               </div>
             ) : (
               <Button
