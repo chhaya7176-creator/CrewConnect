@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
-import { payFor } from "@/lib/pay";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +9,6 @@ import { ShareProgressRing } from "@/components/ShareProgressRing";
 export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
   const [elig, setElig] = useState(null);
   const [companies, setCompanies] = useState([]);
-  const [busy, setBusy] = useState(false);
   const link = `${window.location.origin}/?ref=${referralCode || ""}`;
 
   const load = async () => {
@@ -49,15 +47,9 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
     try { await navigator.clipboard.writeText(link); toast.success("Referral link copied"); } catch { /* ignore */ }
   };
 
-  const pay = async () => {
-    setBusy(true);
-    try {
-      await payFor("get_noticed");
-      toast.success("Boosted! You're now promoted");
-      load();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || e.message || "Payment failed");
-    } finally { setBusy(false); }
+  const nudgeShare = () => {
+    document.querySelector('[data-testid="gnf-share-section"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast.success(`Boost is FREE during launch — just share your link with ${elig?.signup_target || 2} friends!`);
   };
 
   if (!elig) return null;
@@ -104,30 +96,15 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
         Unlock to <b className="text-white">(a)</b> have your profile <b className="text-white">actively sent to the WhatsApp of companies</b> seeking your experience, and <b className="text-white">(b) see which companies</b> your profile has been shared with.
       </p>
 
-      {/* Option 1 — Pay */}
-      <div className="rounded-xl border border-white/10 bg-black/20 p-4" data-testid="gnf-pay-section">
-        <div className="text-sm font-semibold mb-1 text-white">Boost profile</div>
-        <p className="text-xs text-[#C9CFDA] mb-3">Prefer not to share? Pay once to unlock instantly.</p>
-        <Button variant="outline" className="w-full rounded-full border-white/15 bg-transparent hover:bg-white/5 gap-2" disabled={busy} onClick={pay} data-testid="gnf-pay-btn">
-          <IndianRupee className="w-4 h-4" /> {busy ? "Processing..." : "Boost for ₹499"}
-        </Button>
-      </div>
-
-      {/* OR — prominent, pulsing */}
-      <div className="flex items-center gap-3 my-4">
-        <div className="h-px flex-1 bg-white/15" />
-        <span className="or-pulse text-sm font-extrabold text-black bg-[#DFFF00] rounded-full px-4 py-1 tracking-[0.2em]">OR</span>
-        <div className="h-px flex-1 bg-white/15" />
-      </div>
-
-      {/* Option 2 — Share for free, unlocked by REAL sign-ups */}
+      {/* Hero — Share for free, unlocked by REAL sign-ups */}
       <div className="pulse-cta rounded-xl border-2 border-[#25D366]/70 bg-[#25D366]/10 p-4" data-testid="gnf-share-section">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           <Gift className="w-5 h-5 text-[#25D366]" />
           <span className="font-heading font-extrabold text-lg text-[#25D366]">Simply Share to get noticed faster</span>
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#DFFF00] text-black font-bold">FREE</span>
         </div>
-        <p className="text-xs text-[#C9CFDA] mb-4">Share your link — it auto-unlocks for free once <b className="text-white">{target} people sign up</b> through it. Progress updates automatically as they join.</p>
+        <p className="text-base font-extrabold text-white mb-1" data-testid="gnf-share-headline">Companies hire the crew they see first. Be that crew — for free.</p>
+        <p className="text-xs text-[#C9CFDA] mb-4">One WhatsApp share can put your profile in front of hiring companies. Share your link — it auto-unlocks for free once <b className="text-white">{target} people sign up</b> through it. Progress updates automatically as they join.</p>
 
         <div className="flex justify-center mb-4">
           <ShareProgressRing current={signups} target={target} />
@@ -138,6 +115,22 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
           <Button size="sm" className="flex-1 bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-1 rounded-full" onClick={() => share("group")} data-testid="gnf-share-group-btn"><Users className="w-3.5 h-3.5" /> Share to group</Button>
           <Button size="sm" variant="outline" className="flex-1 border-[#25D366]/40 bg-transparent hover:bg-[#25D366]/10 text-[#25D366] gap-1 rounded-full" onClick={() => share("contact")} data-testid="gnf-share-contact-btn"><Share2 className="w-3.5 h-3.5" /> Send to contact</Button>
         </div>
+      </div>
+
+      <div className="flex items-center gap-3 my-4">
+        <div className="h-px flex-1 bg-white/15" />
+        <span className="or-pulse text-sm font-extrabold text-black bg-[#DFFF00] rounded-full px-4 py-1 tracking-[0.2em]">OR</span>
+        <div className="h-px flex-1 bg-white/15" />
+      </div>
+
+      {/* Boost — free during launch; nudges to the share hero */}
+      <div className="rounded-xl border border-white/10 bg-black/20 p-4" data-testid="gnf-pay-section">
+        <div className="text-sm font-semibold mb-1 text-white">Boost profile</div>
+        <p className="text-xs text-[#C9CFDA] mb-3">Paid boosts are paused during launch — share your link above to unlock it free.</p>
+        <Button variant="outline" className="w-full h-auto py-2 rounded-full border-white/15 bg-transparent hover:bg-white/5 flex-col gap-0" onClick={nudgeShare} data-testid="gnf-pay-btn">
+          <span className="flex items-center gap-1 text-lg font-extrabold text-white line-through decoration-[#FF3B30] decoration-[3px]" data-testid="gnf-boost-original-price"><IndianRupee className="w-4 h-4" />499</span>
+          <span className="text-xs font-bold text-[#25D366]" data-testid="gnf-boost-free-text">FREE during launch</span>
+        </Button>
       </div>
     </div>
   );

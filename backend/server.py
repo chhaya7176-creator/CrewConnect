@@ -1263,13 +1263,38 @@ async def company_status(user=Depends(get_current_user)):
     u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
     return {"subscribed": sub, "subscription_expiry": u.get("subscription_expiry"),
             "free_unlocks_left": max(0, FREE_UNLOCKS - used), "unlock_price": UNLOCK_PRICE,
-            "subscription_price": SUBSCRIPTION_PRICE, "downloads_today": dl, "download_limit": 20,
+            "subscription_price": SUBSCRIPTION_PRICE, "downloads_today": dl,
+            "download_limit": _download_limit(u), "free_launch": bool(u.get("free_launch")),
+            "free_launch_used": bool(u.get("free_launch_used")),
             "banner": banner, "crew_planner": await crew_planner_access(user["id"])}
+
+
+FREE_LAUNCH_DAYS = 30
+FREE_LAUNCH_DOWNLOADS = 10
+
+
+def _download_limit(u: dict) -> int:
+    return FREE_LAUNCH_DOWNLOADS if u.get("free_launch") else 20
+
+
+@api_router.post("/company/free-launch")
+async def start_free_launch(user=Depends(get_current_user)):
+    """Limited launch offer: 1 month free — unlimited contact unlocks + 10 CV downloads/day."""
+    u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
+    if await is_subscribed(user["id"]):
+        return {"success": True, "already": True, "subscription_expiry": u.get("subscription_expiry")}
+    if u.get("free_launch_used"):
+        raise HTTPException(status_code=400, detail="Your free launch month has already been used.")
+    expiry = (datetime.now(timezone.utc) + timedelta(days=FREE_LAUNCH_DAYS)).isoformat()
+    await db.users.update_one({"id": user["id"]}, {"$set": {
+        "subscribed": True, "subscription_expiry": expiry, "free_launch": True, "free_launch_used": True}})
+    return {"success": True, "subscription_expiry": expiry}
 
 
 @api_router.post("/company/banner")
 async def set_banner(body: BannerIn, user=Depends(get_current_user)):
-    if not await is_subscribed(user["id"]):
+    u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
+    if not await is_subscribed(user["id"]) or u.get("free_launch"):
         raise HTTPException(status_code=403, detail="Home-page banner is part of the ₹1,99,000/yr plan")
     provider = await db.providers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)]) or {}
     await db.banners.update_one({"user_id": user["id"]},
@@ -1387,8 +1412,9 @@ async def download_cv(seeker_id: str, user=Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="CV download (Standard format) is part of the ₹1,99,000/yr plan")
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     count = await db.cv_downloads.count_documents({"user_id": user["id"], "day": today})
-    if count >= 20:
-        raise HTTPException(status_code=429, detail="Daily limit of 20 CV downloads reached. Please try again tomorrow.")
+    limit = _download_limit(await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {})
+    if count >= limit:
+        raise HTTPException(status_code=429, detail=f"Daily limit of {limit} CV downloads reached. Please try again tomorrow.")
     seeker = await db.seekers.find_one({"id": seeker_id}, {"_id": 0})
     if not seeker:
         raise HTTPException(status_code=404, detail="Profile not found")

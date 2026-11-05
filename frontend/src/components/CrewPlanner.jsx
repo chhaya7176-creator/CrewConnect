@@ -6,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { payFor } from "@/lib/pay";
 import { formatDateInput } from "@/lib/formatDate";
 import { Ship, MapPin, CalendarDays, Plus, Trash2, Anchor, BellRing, Gift, Crown, UserPlus } from "lucide-react";
 
@@ -176,13 +175,13 @@ export const CrewPlanner = () => {
   const subscribe = async () => {
     setSubBusy(true);
     try {
-      await payFor("subscription");
-      toast.success("Annual plan active 🎉");
+      await api.post("/company/free-launch");
+      toast.success("Free launch month activated!");
       const r = await api.get("/company/status");
       setAccess(r.data?.crew_planner || null);
       window.dispatchEvent(new Event("mc-status-changed"));
     } catch (e) {
-      toast.error(e.message || "Payment cancelled");
+      toast.error(e.response?.data?.detail || "Could not start free offer");
     } finally {
       setSubBusy(false);
     }
@@ -261,7 +260,7 @@ export const CrewPlanner = () => {
           <h4 className="font-heading font-extrabold text-xl text-white mb-1">Your 30-day free Crew Planner trial has ended</h4>
           <p className="text-sm text-[#C9CFDA] mb-5 max-w-md mx-auto">Crew Planner is part of the Company Annual Plan. Subscribe to keep planning crew changes with the calendar and colour-coded reminders.</p>
           <Button onClick={subscribe} disabled={subBusy} className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full font-semibold" data-testid="crew-subscribe-btn">
-            {subBusy ? "Processing..." : "Unlock with Annual Plan · ₹1,99,000/yr"}
+            {subBusy ? "Activating..." : "Get Started Free"}
           </Button>
         </div>
       ) : (

@@ -121,6 +121,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — Launch pricing (no payments)
+- Company card (CompanyPlan.jsx): ~~₹4,999/month~~ + "FREE for 1 month — Limited Launch Offer" + "Get Started Free" → `POST /api/company/free-launch` (one-time; sets subscribed + 30-day expiry + `free_launch`; 10 CV downloads/day, contact unlocks included, no banner). Annual-plan pay buttons removed (CompanyPlan + CrewPlanner).
+- Crew: ₹499 boost shows ~~₹499~~ "FREE during launch"; tapping scrolls to the WhatsApp share section (now the hero, top of card). No payment screen. Not tested per user.
+
 ## Change (2026-06) — ₹499 Boost via Razorpay + production gates
 - ₹499 "Get noticed faster" now uses `payFor("get_noticed")` → `/pay/create-order` + `/pay/verify` (Razorpay; mock in dev only). Boost applied in `_apply_get_noticed()`.
 - Legacy mock endpoints `/boost-profile`, `/referral/claim`, `/register/pay`, `/get-noticed/pay` return 403 when APP_ENV=production.

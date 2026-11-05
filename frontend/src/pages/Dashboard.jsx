@@ -12,7 +12,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { payFor } from "@/lib/pay";
 import { useAuth } from "@/context/AuthContext";
 import { Users, FileText, Navigation, History, Rocket, IndianRupee, MessageSquareWarning, FileScan, Globe, ClipboardList, Bookmark, Pencil, Ship } from "lucide-react";
 import { EditPostDialog } from "@/components/EditPostDialog";
@@ -41,14 +40,9 @@ export default function Dashboard() {
     // eslint-disable-next-line
   }, [user, loading]);
 
-  const boost = async () => {
-    try {
-      await payFor("get_noticed");
-      toast.success("You're now promoted!");
-      loadDashboard();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || e.message || "Could not upgrade");
-    }
+  const boost = () => {
+    document.querySelector('[data-testid="gnf-share-section"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast.success("Boost is FREE during launch — share your link to unlock it!");
   };
 
   if (!loading && !user) {
@@ -91,7 +85,9 @@ export default function Dashboard() {
               data-testid="boost-btn"
             >
               <Rocket className="w-4 h-4" />
-              {seekerProfile.boosted ? "Promoted ✓" : "Get Noticed Faster · ₹499"}
+              {seekerProfile.boosted ? "Promoted ✓" : (
+                <>Get Noticed Faster · <span className="line-through decoration-[#FF3B30] decoration-2 font-extrabold">₹499</span> <span className="font-extrabold">FREE</span></>
+              )}
             </Button>
           )}
         </div>

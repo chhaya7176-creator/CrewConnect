@@ -3,8 +3,7 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { payFor } from "@/lib/pay";
-import { Crown, Megaphone, IndianRupee } from "lucide-react";
+import { Crown, Megaphone, Gift } from "lucide-react";
 
 export const CompanyPlan = () => {
   const [st, setSt] = useState(null);
@@ -21,10 +20,10 @@ export const CompanyPlan = () => {
 
   if (!st) return null;
 
-  const subscribe = async () => {
+  const startFree = async () => {
     setBusy(true);
-    try { await payFor("subscription"); toast.success("Annual plan active 🎉"); load(); window.dispatchEvent(new Event("mc-status-changed")); }
-    catch (e) { toast.error(e.message || "Payment cancelled"); }
+    try { await api.post("/company/free-launch"); toast.success("Free launch month activated!"); load(); window.dispatchEvent(new Event("mc-status-changed")); }
+    catch (e) { toast.error(e.response?.data?.detail || "Could not start free offer"); }
     finally { setBusy(false); }
   };
 
@@ -32,6 +31,22 @@ export const CompanyPlan = () => {
     try { await api.post("/company/banner", { title, tagline }); toast.success("Home-page banner saved"); load(); }
     catch (e) { toast.error(e.response?.data?.detail || "Could not save banner"); }
   };
+
+  if (st.subscribed && st.free_launch) {
+    return (
+      <div className="rounded-2xl border border-[#25D366]/40 bg-[#25D366]/5 p-5 mb-6" data-testid="company-free-launch-active">
+        <div className="flex items-center gap-2 mb-1">
+          <Gift className="w-5 h-5 text-[#25D366]" />
+          <h3 className="font-heading font-extrabold text-lg text-white">Free Launch Offer active</h3>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#25D366] text-black font-bold">FREE</span>
+        </div>
+        <p className="text-sm text-[#C9CFDA]">
+          Contact unlocks included · {st.downloads_today}/{st.download_limit} CVs downloaded today.
+          {st.subscription_expiry ? ` Free until ${String(st.subscription_expiry).slice(0, 10)}.` : ""}
+        </p>
+      </div>
+    );
+  }
 
   if (st.subscribed) {
     return (
@@ -57,30 +72,28 @@ export const CompanyPlan = () => {
 
   return (
     <div className="rounded-2xl border border-white/10 bg-[#0A0B12] p-5 sm:p-6 mb-6" data-testid="company-plan-upgrade">
-      {/* Hero: pay-per-CV is the headline offer */}
-      <div className="rounded-xl border-2 border-[#FF5A00]/60 bg-gradient-to-br from-[#FF5A00]/20 to-transparent p-5" data-testid="per-cv-highlight">
-        <div className="flex items-center gap-2 mb-1.5">
-          <IndianRupee className="w-6 h-6 text-[#FF7A2E]" />
-          <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">Just ₹29 per CV / contact</h3>
+      <div className="rounded-xl border-2 border-[#FF9933]/60 bg-gradient-to-br from-[#FF9933]/15 to-transparent p-5" data-testid="launch-offer-card">
+        <div className="flex items-center gap-2 mb-2 text-xs uppercase tracking-widest text-[#C9CFDA] font-semibold">
+          <Crown className="w-4 h-4 text-[#FF9933]" /> Company plan
         </div>
-        <p className="text-base font-bold text-[#FFB38A]" data-testid="per-cv-tagline">
-          Your first 5 contact unlocks are FREE — then only ₹29 per profile.
-        </p>
-      </div>
-
-      {/* Understated optional annual plan */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-white/5">
-        <div className="text-xs text-[#8A8F9E] leading-relaxed">
-          <span className="text-[#C9CFDA]">Optional annual plan</span> · 20 Standard CV downloads/day · featured home-page banner
-        </div>
-        <Button
-          size="sm"
-          className="rounded-full bg-[#FF5A00] hover:bg-[#E04F00] text-white h-8 px-4 text-xs font-semibold"
-          disabled={busy}
-          onClick={subscribe}
-          data-testid="subscribe-btn"
+        <div
+          className="font-heading font-extrabold text-4xl sm:text-5xl text-white line-through decoration-[#FF3B30] decoration-[4px]"
+          data-testid="launch-original-price"
         >
-          {busy ? "Processing..." : "Annual plan · ₹1,99,000/yr"}
+          ₹4,999/month
+        </div>
+        <p className="mt-3 text-xl sm:text-2xl font-extrabold text-[#25D366]" data-testid="launch-offer-text">
+          FREE for 1 month — Limited Launch Offer
+        </p>
+        <p className="mt-2 text-sm text-[#C9CFDA]">Contact unlocks included · 10 CV downloads per day · no payment needed</p>
+        <Button
+          className="mt-5 w-full sm:w-auto rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold text-base h-12 px-8 gap-2"
+          disabled={busy || st.free_launch_used}
+          onClick={startFree}
+          data-testid="get-started-free-btn"
+        >
+          <Gift className="w-5 h-5" />
+          {busy ? "Activating..." : st.free_launch_used ? "Free month already used" : "Get Started Free"}
         </Button>
       </div>
     </div>
