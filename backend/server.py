@@ -684,8 +684,13 @@ def msg91_enabled() -> bool:
     return bool(MSG91_AUTH_KEY)
 
 
+def _msg91_mobile(m: str) -> str:
+    digits = "".join(c for c in (m or "") if c.isdigit())
+    return "91" + digits if len(digits) == 10 else digits
+
+
 async def _send_otp_msg91(mobile: str):
-    params = {"mobile": to_e164(mobile).lstrip("+"), "otp_length": 6, "otp_expiry": 10}
+    params = {"mobile": _msg91_mobile(mobile), "otp_length": 6, "otp_expiry": 10}
     if MSG91_OTP_TEMPLATE_ID:
         params["template_id"] = MSG91_OTP_TEMPLATE_ID
     try:
@@ -701,7 +706,7 @@ async def _send_otp_msg91(mobile: str):
 
 
 async def _verify_otp_msg91(mobile: str, otp: str) -> bool:
-    params = {"otp": (otp or "").strip(), "mobile": to_e164(mobile).lstrip("+")}
+    params = {"otp": (otp or "").strip(), "mobile": _msg91_mobile(mobile)}
     try:
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.get(f"{MSG91_BASE}/verify", params=params, headers={"authkey": MSG91_AUTH_KEY})
