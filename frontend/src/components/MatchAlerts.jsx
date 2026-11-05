@@ -55,7 +55,7 @@ export const MatchAlerts = ({ newCount = 0, role, onSeen }) => {
             size="sm"
             title="Demo: opens WhatsApp with a prefilled message"
             className="bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-2 rounded-full"
-            onClick={() => window.open(waSelf(whatsapp, `Smart Crewing: you have ${newCount} new matching ${label}. Open the app to view them.`), "_blank")}
+            onClick={() => window.open(waSelf(whatsapp, `CrewingConnect: you have ${newCount} new matching ${label}. Open the app to view them.`), "_blank")}
             data-testid="notify-whatsapp-btn"
           >
             <MessageCircle className="w-4 h-4" /> Notify me on WhatsApp

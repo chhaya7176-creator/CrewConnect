@@ -117,7 +117,7 @@ const EligibilityGate = ({ referralCode, onEligible }) => {
     try {
       await api.post("/referral/share", { type });
     } catch { /* ignore */ }
-    const text = `Join me on Smart Crewing — find shipping jobs & crew fast! ${link}`;
+    const text = `Join me on CrewingConnect — find shipping jobs & crew fast! ${link}`;
     window.open(waLink("", text), "_blank");
     load();
   };
@@ -156,7 +156,7 @@ const EligibilityGate = ({ referralCode, onEligible }) => {
         <h3 className="font-heading font-extrabold text-lg">Unlock company names & contacts</h3>
       </div>
       <p className="text-sm text-[#8A8F9E] mb-5">
-        You can browse all matching vacancies free. To reveal <b>company name & contact details</b>, simply share Smart Crewing — it's <b className="text-[#25D366]">free &amp; instant</b>.
+        You can browse all matching vacancies free. To reveal <b>company name & contact details</b>, simply share CrewingConnect — it's <b className="text-[#25D366]">free &amp; instant</b>.
       </p>
 
       <div className="max-w-2xl mx-auto">
@@ -479,7 +479,7 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
               {eligible ? (
                 <Button
                   className="w-full mt-4 bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-2 rounded-full"
-                  onClick={() => window.open(waLink(p.company_mobile, `Hi, I found your ${p.rank} vacancy on Smart Crewing and I'd like to apply.`), "_blank")}
+                  onClick={() => window.open(waLink(p.company_mobile, `Hi, I found your ${p.rank} vacancy on CrewingConnect and I'd like to apply.`), "_blank")}
                   data-testid={`seeker-whatsapp-${p.id}`}
                 >
                   <MessageCircle className="w-4 h-4" /> Contact {p.company_name} on WhatsApp

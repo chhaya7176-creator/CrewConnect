@@ -41,7 +41,7 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
   }, [elig?.eligible]);
 
   const share = (type) => {
-    const text = `Join me on Smart Crewing — get matched with shipping jobs fast! ${link}`;
+    const text = `Join me on CrewingConnect — get matched with shipping jobs fast! ${link}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 

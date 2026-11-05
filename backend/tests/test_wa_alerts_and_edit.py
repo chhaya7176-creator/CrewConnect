@@ -146,7 +146,7 @@ class TestWhatsAppAlerts:
         assert a["mode"] == "demo"
         assert a["rank"] == "Chief Engineer"
         assert a["to"].startswith("+"), f"'to' must be E.164 (starts with +): {a['to']}"
-        assert a["message"] == "A new matching Chief Engineer is available on Smart Crewing."
+        assert a["message"] == "A new matching Chief Engineer is available on CrewingConnect."
         assert a["seeker_id"] == seeker["id"]
 
     def test_trigger_A_seeker_boost_after_company_paying(self):

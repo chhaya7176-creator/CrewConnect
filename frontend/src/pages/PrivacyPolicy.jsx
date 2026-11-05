@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
         <p className="text-xs text-[#8A8F9E] mb-8">Digital Personal Data Protection Act, 2023 (India) · Consent version 1.0</p>
 
         <Section title="Who we are">
-          <p>Smart Crewing ("we") is a platform that matches seafarers with shipping companies. We act as a Data Fiduciary for the personal data you provide.</p>
+          <p>CrewingConnect ("we") is a platform that matches seafarers with shipping companies. We act as a Data Fiduciary for the personal data you provide.</p>
         </Section>
         <Section title="What we collect & why (purpose limitation)">
           <p>We collect only what is needed to match you and notify you of opportunities:</p>
@@ -56,7 +56,7 @@ export default function PrivacyPolicy() {
           <p>Inactive accounts are retained so you can return and continue matching. When you explicitly request deletion, your data is immediately removed from public view and held only for admin review before removal.</p>
         </Section>
         <Section title="Children">
-          <p>Smart Crewing is intended for users aged 18 and above. We ask for date of birth at sign-up and do not knowingly onboard minors.</p>
+          <p>CrewingConnect is intended for users aged 18 and above. We ask for date of birth at sign-up and do not knowingly onboard minors.</p>
         </Section>
         <Section title="Security">
           <p>Access to full contact details is gated, and personal data is transmitted over HTTPS. We restrict internal access and act on any data-breach in line with applicable law.</p>

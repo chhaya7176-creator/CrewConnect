@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-export const UPGRADE_WA = `https://wa.me/919322225926?text=${encodeURIComponent("Hi Smart Crewing, my free month has ended. I'd like to upgrade my company plan.")}`;
+export const UPGRADE_WA = `https://wa.me/919322225926?text=${encodeURIComponent("Hi CrewingConnect, my free month has ended. I'd like to upgrade my company plan.")}`;
 
 let cached = null;
 
