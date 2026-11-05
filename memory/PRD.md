@@ -124,7 +124,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — MSG91 OTP API (SMS), test mode
 - WhatsApp OTP approach dropped. `OTP_TEST_MODE=true` (backend env) → 123456 always works, no SMS sent.
 - Test mode off + `MSG91_AUTH_KEY` set → MSG91 `POST /api/v5/otp` (MSG91 generates OTP; `template_id` sent only if `MSG91_OTP_TEMPLATE_ID` exists) + `GET /api/v5/otp/verify`. Else Twilio Verify (prod) / demo (dev).
-- MSG91_AUTH_KEY NOT saved yet. MSG91 may require a template for Indian numbers (DLT) — unverified.
+- MSG91_AUTH_KEY saved as secret (2026-06, loaded by backend). OTP_TEST_MODE secret exists (true). MSG91 may require a template for Indian numbers (DLT) — unverified.
 
 ## Change (2026-06) — Brand lockup + WhatsApp share card
 - Navbar & Home hero: anchor + centred CrewingConnect / Smart Crewing (blue #3B9AC4) / teal pill "CREW · MATCH · SAIL" (#3AAFA9), per user's image.
