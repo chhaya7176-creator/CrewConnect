@@ -160,7 +160,9 @@ export const ChatFlow = () => {
     try {
       const res = await api.post("/auth/request-otp", { mobile: mobileVal });
       advance(curFlow, curIdx);
-      setTimeout(() => addBot(`(Demo mode) Your OTP is *${res.data.demo_otp}*`), 700);
+      setTimeout(() => addBot(res.data.demo_otp
+        ? `(Demo mode) Your OTP is *${res.data.demo_otp}*`
+        : `📲 ${res.data.message || "OTP sent"}. Please type the 6-digit code here.`), 700);
     } catch (e) {
       addBot("⚠️ " + (e.response?.data?.detail || "Failed to send OTP."));
     }

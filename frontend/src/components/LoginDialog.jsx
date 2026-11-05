@@ -21,7 +21,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
     setLoading(true);
     try {
       const res = await api.post("/auth/request-otp", { mobile });
-      toast.success(`OTP sent (demo): ${res.data.demo_otp}`);
+      toast.success(res.data.demo_otp ? `OTP sent (demo): ${res.data.demo_otp}` : (res.data.message || "OTP sent"));
       setStage("otp");
     } catch (e) {
       toast.error(e.response?.data?.detail || "Failed to send OTP");

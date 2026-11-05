@@ -121,6 +121,11 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — MSG91 OTP API (SMS), test mode
+- WhatsApp OTP approach dropped. `OTP_TEST_MODE=true` (backend env) → 123456 always works, no SMS sent.
+- Test mode off + `MSG91_AUTH_KEY` set → MSG91 `POST /api/v5/otp` (MSG91 generates OTP; `template_id` sent only if `MSG91_OTP_TEMPLATE_ID` exists) + `GET /api/v5/otp/verify`. Else Twilio Verify (prod) / demo (dev).
+- MSG91_AUTH_KEY NOT saved yet. MSG91 may require a template for Indian numbers (DLT) — unverified.
+
 ## Change (2026-06) — Brand lockup + WhatsApp share card
 - Navbar & Home hero: anchor + centred CrewingConnect / Smart Crewing (blue #3B9AC4) / teal pill "CREW · MATCH · SAIL" (#3AAFA9), per user's image.
 - `public/og-card.png` (1200x630, cropped from user's upload) + og:/twitter: meta in index.html using `%REACT_APP_BACKEND_URL%/og-card.png` → WhatsApp link preview for referral links.

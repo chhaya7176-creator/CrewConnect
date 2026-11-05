@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional
 import uuid
 import requests
+import httpx
 import jwt
 from datetime import datetime, timezone, timedelta
 
@@ -318,6 +319,11 @@ async def request_otp(req: OTPRequest):
     digits = "".join(c for c in req.mobile if c.isdigit())
     if len(digits) < 10 or len(digits) > 15:
         raise HTTPException(status_code=400, detail="Mobile number must be 10–15 digits")
+    if OTP_TEST_MODE:
+        return {"success": True, "demo_otp": TEST_OTP, "message": "OTP sent (test mode)"}
+    if msg91_enabled():
+        await _send_otp_msg91(req.mobile)
+        return {"success": True, "channel": "sms", "message": "OTP sent by SMS"}
     if IS_PRODUCTION:
         # Production: a real OTP provider is mandatory. No hardcoded OTP, no OTP in the response.
         if not otp_provider_enabled():
@@ -361,7 +367,13 @@ async def attribute_referral(ref_code: str, new_user_id: str):
 @api_router.post("/auth/verify-otp")
 async def verify_otp(req: OTPVerify):
     key = mobile_key(req.mobile)
-    if IS_PRODUCTION:
+    if OTP_TEST_MODE:
+        if (req.otp or "").strip() != TEST_OTP:
+            raise HTTPException(status_code=400, detail="Invalid OTP")
+    elif msg91_enabled():
+        if not await _verify_otp_msg91(req.mobile, req.otp):
+            raise HTTPException(status_code=400, detail="Invalid OTP")
+    elif IS_PRODUCTION:
         # Production: validate against the real OTP provider only. Never accept a demo OTP.
         if not otp_provider_enabled():
             raise HTTPException(status_code=503,
@@ -658,6 +670,46 @@ def otp_provider_enabled() -> bool:
     """A real OTP provider (Twilio Verify) is considered configured only when all three
     secrets are present. Used to gate production login."""
     return bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SERVICE_SID)
+
+
+# ---------------- MSG91 OTP API (SMS) ----------------
+MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY")
+MSG91_OTP_TEMPLATE_ID = os.environ.get("MSG91_OTP_TEMPLATE_ID")
+OTP_TEST_MODE = os.environ.get("OTP_TEST_MODE", "").lower() == "true"
+TEST_OTP = "123456"
+MSG91_BASE = "https://control.msg91.com/api/v5/otp"
+
+
+def msg91_enabled() -> bool:
+    return bool(MSG91_AUTH_KEY)
+
+
+async def _send_otp_msg91(mobile: str):
+    params = {"mobile": to_e164(mobile).lstrip("+"), "otp_length": 6, "otp_expiry": 10}
+    if MSG91_OTP_TEMPLATE_ID:
+        params["template_id"] = MSG91_OTP_TEMPLATE_ID
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(MSG91_BASE, params=params, headers={"authkey": MSG91_AUTH_KEY, "accept": "application/json"})
+        data = r.json() if r.content else {}
+    except Exception as e:
+        logger.error(f"MSG91 send error: {e}")
+        data = {}
+    if data.get("type") != "success":
+        logger.error(f"MSG91 send failed: {data}")
+        raise HTTPException(status_code=503, detail="Could not send OTP. Please try again shortly.")
+
+
+async def _verify_otp_msg91(mobile: str, otp: str) -> bool:
+    params = {"otp": (otp or "").strip(), "mobile": to_e164(mobile).lstrip("+")}
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(f"{MSG91_BASE}/verify", params=params, headers={"authkey": MSG91_AUTH_KEY})
+        data = r.json() if r.content else {}
+    except Exception as e:
+        logger.error(f"MSG91 verify error: {e}")
+        return False
+    return data.get("type") == "success"
 
 
 async def _send_otp_via_provider(mobile: str):
