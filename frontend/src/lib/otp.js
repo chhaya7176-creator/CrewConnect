@@ -16,10 +16,11 @@ export const msg91Identifier = (m) => {
 
 const loadWidget = (widgetId, tokenAuth) => {
   if (widgetPromise) return widgetPromise;
+  if (!tokenAuth) return Promise.reject(new Error("Login is being set up. Please try again shortly."));
   widgetPromise = new Promise((resolve, reject) => {
     window.__msg91Config = {
       widgetId,
-      ...(tokenAuth ? { tokenAuth } : {}),
+      tokenAuth,
       exposeMethods: true,
       captchaRenderId: "msg91-captcha",
       success: () => {},
@@ -29,11 +30,16 @@ const loadWidget = (widgetId, tokenAuth) => {
     s.src = SCRIPT_URL;
     s.async = true;
     s.onload = () => {
-      window.initSendOTP(window.__msg91Config);
+      try {
+        window.initSendOTP(window.__msg91Config);
+      } catch (e) {
+        widgetPromise = null;
+        return reject(new Error(`OTP service error: ${e?.message || e}`));
+      }
       const start = Date.now();
       const wait = () => {
         if (typeof window.sendOtp === "function") return resolve();
-        if (Date.now() - start > 8000) return reject(new Error("OTP service did not load"));
+        if (Date.now() - start > 8000) { widgetPromise = null; return reject(new Error("OTP service did not load")); }
         setTimeout(wait, 100);
       };
       wait();

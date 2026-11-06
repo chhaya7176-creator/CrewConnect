@@ -1,0 +1,39 @@
+{
+  "summary": "MSG91 Widget-only OTP flow tested. Backend contract all PASS (4/4). Frontend FAILS: otp-provider.js loads (200) and window.initSendOTP is a function, but initSendOTP throws '[MSG91 OTP] Error initializing widget: Error: Token is missing!' because no tokenAuth (MSG91_WIDGET_TOKEN) is configured -> window.sendOtp/verifyOtp never defined -> toast 'OTP service did not load'. No MSG91 sendOtp request was made, so NO SMS was sent to 9322225926. OTP stage not reached, so the wrong-OTP verify step could not run.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "backend_results": {
+    "GET /api/config": "otp_mode='msg91_widget', msg91_widget_id non-empty (22 chars), msg91_token_auth=null",
+    "POST /api/auth/request-otp": "400 {'detail':'OTP is sent by the MSG91 widget. Please refresh and try again.'}",
+    "POST /api/auth/verify-otp invalid-token": "400 'OTP verification failed. Please try again.'; log: 'INFO:server:Calling MSG91 POST https://control.msg91.com/api/v5/widget/verifyAccessToken mobile=919322225926' then 'INFO:server:MSG91 Response: 200 {\"message\":\"invalid access-token\",\"type\":\"error\",\"code\":701}'",
+    "POST /api/auth/verify-otp no access_token": "400 'OTP verification failed. Please try again.' (no MSG91 call made, as expected)",
+    "grep MSG91_OTP_TEMPLATE_ID|api/v5/otp in server.py + frontend/src": "no matches (old api/v5/otp lines in backend.err.log are historical only)"
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Login dialog -> Send OTP (MSG91 widget)", "issue": "Network: GET https://verify.msg91.com/otp-provider.js -> 200. No other msg91 requests. Console: 'log: js-otp-widget' then 'error: [MSG91 OTP] Error initializing widget: Error: Token is missing! at window.initSendOTP (otp-provider.js:1586)'. typeof initSendOTP='function', sendOtp='undefined', verifyOtp='undefined'. Toast: 'OTP service did not load'. Captcha div#msg91-captcha present but empty (no captcha rendered). Stage stayed on mobile input.", "affected_selectors": ["[data-testid='login-send-otp-btn']", "[data-testid='msg91-captcha']", "[data-testid='login-otp-input']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_msg91_widget_otp.py", "/app/test_reports/pytest/pytest_msg91_widget.xml"],
+  "action_items": [
+    "MSG91 widget requires a tokenAuth (the widget 'Token' from MSG91 dashboard > OTP Widget > Tokens). Set MSG91_WIDGET_TOKEN in backend/.env (it is served as msg91_token_auth by /api/config and passed to initSendOTP). Without it the widget cannot initialize at all; 'handled at runtime' does not work - the widget throws 'Token is missing!' synchronously.",
+    "otp.js loadWidget: wrap window.initSendOTP(...) in try/catch and reject with the real error; also reset widgetPromise=null on any rejection (currently only on script onerror), otherwise after one failure every retry returns the same cached rejected promise until page reload.",
+    "Optional: frontend should show a clearer error when msg91_token_auth is null in widget mode (or backend /config could flag misconfiguration)."
+  ],
+  "critical_code_review_comments": [
+    "otp.js: initSendOTP exception is swallowed by onload; the 8s poll then rejects with generic 'OTP service did not load', hiding 'Token is missing!'.",
+    "otp.js: widgetPromise cached on rejection (timeout path) -> permanent failure for the session.",
+    "Backend _verify_msg91_access_token correctly checks type=='success' and identifier match; looks fine."
+  ],
+  "updated_files": ["/app/backend/tests/test_msg91_widget_otp.py"],
+  "success_rate": {"backend": "100%", "frontend": "0% (widget init fails)"},
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Send OTP was clicked exactly once in this iteration but NO SMS was sent (widget never initialized, no sendOtp network call). After MSG91_WIDGET_TOKEN is set, retest: one Send OTP click to 9322225926, then wrong OTP 000000.",
+  "rca of the issue": "MSG91 otp-provider.js initSendOTP requires config.tokenAuth; /api/config returns msg91_token_auth=null because MSG91_WIDGET_TOKEN is unset, so otp.js omits tokenAuth -> widget throws 'Token is missing!' -> sendOtp never exposed -> 8s timeout -> 'OTP service did not load'. Fix: configure MSG91_WIDGET_TOKEN (widget token from MSG91 dashboard)."
+}
