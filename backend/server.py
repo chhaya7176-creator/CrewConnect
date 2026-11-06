@@ -167,6 +167,9 @@ async def get_config():
     pricing = await db.settings.find_one({"key": "pricing"}, {"_id": 0}) or {}
     return {
         "strike_prices": pricing.get("strike_prices", True),
+        "otp_mode": "test" if OTP_TEST_MODE else ("msg91_widget" if msg91_enabled() else "server"),
+        "msg91_widget_id": MSG91_WIDGET_ID if msg91_enabled() and not OTP_TEST_MODE else None,
+        "msg91_token_auth": MSG91_WIDGET_TOKEN if msg91_enabled() and not OTP_TEST_MODE else None,
         "ranks": RANKS,
         "crew_planner_ranks": CREW_PLANNER_RANKS,
         "vessel_types": VESSEL_TYPES,
@@ -187,7 +190,8 @@ class OTPRequest(BaseModel):
 
 class OTPVerify(BaseModel):
     mobile: str
-    otp: str
+    otp: Optional[str] = None
+    access_token: Optional[str] = None  # MSG91 widget JWT
     role: Optional[str] = None
     ref: Optional[str] = None  # referral code the new user signed up through
 
@@ -323,8 +327,7 @@ async def request_otp(req: OTPRequest):
     if OTP_TEST_MODE:
         return {"success": True, "demo_otp": TEST_OTP, "message": "OTP sent (test mode)"}
     if msg91_enabled():
-        await _send_otp_msg91(req.mobile)
-        return {"success": True, "channel": "sms", "message": "OTP sent by SMS"}
+        raise HTTPException(status_code=400, detail="OTP is sent by the MSG91 widget. Please refresh and try again.")
     if IS_PRODUCTION:
         # Production: a real OTP provider is mandatory. No hardcoded OTP, no OTP in the response.
         if not otp_provider_enabled():
@@ -372,8 +375,8 @@ async def verify_otp(req: OTPVerify):
         if (req.otp or "").strip() != TEST_OTP:
             raise HTTPException(status_code=400, detail="Invalid OTP")
     elif msg91_enabled():
-        if not await _verify_otp_msg91(req.mobile, req.otp):
-            raise HTTPException(status_code=400, detail="Invalid OTP")
+        if not await _verify_msg91_access_token(req.mobile, req.access_token):
+            raise HTTPException(status_code=400, detail="OTP verification failed. Please try again.")
     elif IS_PRODUCTION:
         # Production: validate against the real OTP provider only. Never accept a demo OTP.
         if not otp_provider_enabled():
@@ -672,17 +675,17 @@ def otp_provider_enabled() -> bool:
     secrets are present. Used to gate production login."""
     return bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SERVICE_SID)
 
-
-# ---------------- MSG91 SendOTP API ----------------
+# ---------------- MSG91 OTP Widget (client sends OTP, server verifies access token) ----------------
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY")
-MSG91_OTP_TEMPLATE_ID = os.environ.get("MSG91_OTP_TEMPLATE_ID")
+MSG91_WIDGET_ID = os.environ.get("MSG91_WIDGET_ID")
+MSG91_WIDGET_TOKEN = os.environ.get("MSG91_WIDGET_TOKEN")
 OTP_TEST_MODE = os.environ.get("OTP_TEST_MODE", "").lower() == "true"
 TEST_OTP = "123456"
-MSG91_OTP_URL = "https://control.msg91.com/api/v5/otp"
+MSG91_VERIFY_TOKEN_URL = "https://control.msg91.com/api/v5/widget/verifyAccessToken"
 
 
 def msg91_enabled() -> bool:
-    return bool(MSG91_AUTH_KEY)
+    return bool(MSG91_AUTH_KEY and MSG91_WIDGET_ID and MSG91_WIDGET_TOKEN)
 
 
 def _msg91_mobile(m: str) -> str:
@@ -690,32 +693,30 @@ def _msg91_mobile(m: str) -> str:
     return "91" + digits if len(digits) == 10 else digits
 
 
-async def _msg91_call(method: str, url: str, params: dict) -> dict:
-    logger.info(f"Calling MSG91 {method} {url} mobile={params.get('mobile')}")
+async def _verify_msg91_access_token(mobile: str, token: Optional[str]) -> bool:
+    if not token:
+        return False
+    logger.info(f"Calling MSG91 POST {MSG91_VERIFY_TOKEN_URL} mobile={_msg91_mobile(mobile)}")
     try:
         async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.request(method, url, params=params,
-                                headers={"authkey": MSG91_AUTH_KEY, "accept": "application/json"})
+            r = await c.post(MSG91_VERIFY_TOKEN_URL, json={"authkey": MSG91_AUTH_KEY, "access-token": token},
+                             headers={"accept": "application/json"})
         logger.info(f"MSG91 Response: {r.status_code} {r.text[:300]}")
-        return r.json() if r.content else {}
+        data = r.json() if r.content else {}
     except Exception as e:
         logger.error(f"MSG91 Error: {e!r}")
-        return {}
-
-
-async def _send_otp_msg91(mobile: str):
-    params = {"mobile": _msg91_mobile(mobile), "otp_length": 6, "otp_expiry": 10}
-    if MSG91_OTP_TEMPLATE_ID:
-        params["template_id"] = MSG91_OTP_TEMPLATE_ID
-    data = await _msg91_call("POST", MSG91_OTP_URL, params)
+        return False
     if data.get("type") != "success":
-        raise HTTPException(status_code=503, detail="Could not send OTP. Please try again shortly.")
+        return False
+    verified = "".join(ch for ch in str(data.get("message", "")) if ch.isdigit())
+    # MSG91 returns the verified identifier; it must match the number the user is logging in with.
+    if len(verified) >= 10 and verified != _msg91_mobile(mobile):
+        logger.warning(f"MSG91 token identifier mismatch: token={verified} login={_msg91_mobile(mobile)}")
+        return False
+    return True
 
 
-async def _verify_otp_msg91(mobile: str, otp: str) -> bool:
-    data = await _msg91_call("GET", f"{MSG91_OTP_URL}/verify",
-                             {"otp": (otp or "").strip(), "mobile": _msg91_mobile(mobile)})
-    return data.get("type") == "success"
+
 
 
 

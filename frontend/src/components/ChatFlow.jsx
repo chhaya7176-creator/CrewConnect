@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from "@/lib/otp";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -158,13 +159,13 @@ export const ChatFlow = () => {
 
   const requestOtp = async (curFlow, curIdx, mobileVal) => {
     try {
-      const res = await api.post("/auth/request-otp", { mobile: mobileVal });
+      const data = await sendOtpCode(mobileVal);
       advance(curFlow, curIdx);
-      setTimeout(() => addBot(res.data.demo_otp
-        ? `(Demo mode) Your OTP is *${res.data.demo_otp}*`
-        : `📲 ${res.data.message || "OTP sent"}. Please type the 6-digit code here.`), 700);
+      setTimeout(() => addBot(data.demo_otp
+        ? `(Demo mode) Your OTP is *${data.demo_otp}*`
+        : `📲 ${data.message || "OTP sent"}. Please type the 6-digit code here.`), 700);
     } catch (e) {
-      addBot("⚠️ " + (e.response?.data?.detail || "Failed to send OTP."));
+      addBot("⚠️ " + otpError(e, "Failed to send OTP."));
     }
   };
 
@@ -356,12 +357,12 @@ export const ChatFlow = () => {
     // OTP -> verify + login
     if (s.key === "otp") {
       try {
-        const res = await api.post("/auth/verify-otp", { mobile: form.mobile, otp: value, role, ref: getRef() });
-        login(res.data.token, res.data.user);
+        const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
+        login(data.token, data.user);
         toast.success("Mobile verified");
         advance(flow, idx);
       } catch (e) {
-        addBot("⚠️ " + (e.response?.data?.detail || "Invalid OTP, try again."));
+        addBot("⚠️ " + otpError(e, "Invalid OTP, try again."));
       }
       return;
     }
@@ -552,7 +553,8 @@ export const ChatFlow = () => {
     const isMobile = step.type === "mobile";
     if (isMobile) {
       return (
-        <div className="flex gap-2" data-testid="chat-mobile">
+        <div data-testid="chat-mobile">
+        <div className="flex gap-2">
           <div className="flex-1">
             <PhoneField
               value={input}
@@ -569,6 +571,8 @@ export const ChatFlow = () => {
           >
             <Send className="w-4 h-4" />
           </Button>
+        </div>
+        <div id="msg91-captcha" className="mt-2" data-testid="chat-msg91-captcha" />
         </div>
       );
     }

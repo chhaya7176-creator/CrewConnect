@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { requestOtp, verifyOtp, otpError } from "@/lib/otp";
 import { useAuth } from "@/context/AuthContext";
 import { PhoneField } from "@/components/PhoneField";
 import { getRef } from "@/lib/referral";
@@ -20,11 +20,11 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const sendOtp = async () => {
     setLoading(true);
     try {
-      const res = await api.post("/auth/request-otp", { mobile });
-      toast.success(res.data.demo_otp ? `OTP sent (demo): ${res.data.demo_otp}` : (res.data.message || "OTP sent"));
+      const data = await requestOtp(mobile);
+      toast.success(data.demo_otp ? `OTP sent (demo): ${data.demo_otp}` : (data.message || "OTP sent"));
       setStage("otp");
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Failed to send OTP");
+      toast.error(otpError(e, "Failed to send OTP"));
     } finally {
       setLoading(false);
     }
@@ -33,8 +33,8 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const verify = async () => {
     setLoading(true);
     try {
-      const res = await api.post("/auth/verify-otp", { mobile, otp, ref: getRef() });
-      login(res.data.token, res.data.user);
+      const data = await verifyOtp(mobile, otp, { ref: getRef() });
+      login(data.token, data.user);
       toast.success("Logged in successfully");
       onOpenChange(false);
       setStage("mobile");
@@ -42,7 +42,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
       setOtp("");
       onSuccess?.();
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Invalid OTP");
+      toast.error(otpError(e, "Invalid OTP"));
     } finally {
       setLoading(false);
     }
@@ -77,6 +77,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
             >
               {loading ? "Sending..." : "Send OTP"}
             </Button>
+            <div id="msg91-captcha" data-testid="msg91-captcha" />
           </div>
         ) : (
           <div className="space-y-4 pt-2">
