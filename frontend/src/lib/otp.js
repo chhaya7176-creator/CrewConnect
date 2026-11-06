@@ -19,7 +19,7 @@ const loadWidget = (widgetId, tokenAuth) => {
   widgetPromise = new Promise((resolve, reject) => {
     window.__msg91Config = {
       widgetId,
-      tokenAuth,
+      ...(tokenAuth ? { tokenAuth } : {}),
       exposeMethods: true,
       captchaRenderId: "msg91-captcha",
       success: () => {},

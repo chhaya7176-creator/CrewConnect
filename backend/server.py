@@ -685,7 +685,7 @@ MSG91_VERIFY_TOKEN_URL = "https://control.msg91.com/api/v5/widget/verifyAccessTo
 
 
 def msg91_enabled() -> bool:
-    return bool(MSG91_AUTH_KEY and MSG91_WIDGET_ID and MSG91_WIDGET_TOKEN)
+    return bool(MSG91_AUTH_KEY and MSG91_WIDGET_ID)
 
 
 def _msg91_mobile(m: str) -> str:
