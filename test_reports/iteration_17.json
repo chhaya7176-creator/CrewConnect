@@ -1,0 +1,43 @@
+{
+  "summary": "Retest of the MSG91 Widget OTP login (frontend only). The earlier 'Token is missing!' error is fixed: /api/config now returns otp_mode=msg91_widget with a non-empty widget id and tokenAuth, otp-provider.js loads, the widget initializes and window.sendOtp/verifyOtp/retryOtp are functions. I clicked Send OTP exactly once for 9322225926. MSG91 rejected the request: POST /api/v5/widget/sendOtp returned 400 {\"error\":\"Widget Not Found !\"} and GET getWidgetProcess returned {\"errors\":\"Invalid Widget Id\"}. No SMS was sent, no captcha appeared, the toast said 'Failed to send OTP', and the dialog never reached the OTP stage, so I did not run the verify step with 000000.",
+  "backend_issues": {"critical": [], "minor": []},
+  "backend_results": {
+    "GET /api/config": "otp_mode='msg91_widget', msg91_widget_id non-empty (22 chars, all hex), msg91_token_auth non-empty (24 chars)"
+  },
+  "msg91_network_verbatim": [
+    "GET https://verify.msg91.com/otp-provider.js -> 200 (JS, 709659 bytes)",
+    "POST https://control.msg91.com/api/v5/widget/sendOtp -> 400; REQ {\"tokenAuth\":\"<REDACTED>\",\"widgetId\":\"<REDACTED>\",\"identifier\":\"919322225926\",\"requestVariables\":{\"captchaRenderId\":\"msg91-captcha\"}}; RESP {\"error\":\"Widget Not Found !\"}",
+    "GET https://control.msg91.com/api/v5/widget/getWidgetProcess?widgetId=<REDACTED> -> 200; RESP {\"errors\":\"Invalid Widget Id\",\"hasError\":true,\"status\":\"fail\",\"duration\":\"12ms\"}"
+  ],
+  "console_logs": [
+    "log: js-otp-widget",
+    "log: [OTPWidget] Injecting styles into Shadow DOM ... Shadow root has widget: false",
+    "error: Failed to load resource: the server responded with a status of 400 ()",
+    "error: [MSG91 OTP] Send OTP error: {status: 400, message: Request failed, data: Object}",
+    "log: [MSG91 OTP] Widget initialized with exposed methods",
+    "warning: Data size is large for RSA encryption: 314 bytes (MSG91 internal warning)"
+  ],
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Login dialog -> Send OTP (MSG91 widget)", "issue": "The widget initialized correctly (typeof sendOtp/verifyOtp/retryOtp = 'function'), but MSG91 rejected the widgetId: sendOtp returned 400 'Widget Not Found !' and getWidgetProcess returned 'Invalid Widget Id'. #msg91-captcha stayed empty (no captcha). The toast showed only the generic 'Failed to send OTP'. The dialog stayed on the phone-number stage.", "affected_selectors": ["[data-testid='login-send-otp-btn']", "[data-testid='msg91-captcha']", "[data-testid='login-otp-input']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_msg91_widget_otp.py"],
+  "action_items": [
+    "Fix MSG91_WIDGET_ID. MSG91 says the widget does not exist ('Widget Not Found !' / 'Invalid Widget Id'). The current value is 22 hex chars, but MSG91 widget IDs are usually 24 hex chars, so it may be truncated by 2 characters. Copy the full Widget ID again from MSG91 dashboard > OTP Widget, and check that it belongs to the same MSG91 account as MSG91_WIDGET_TOKEN and MSG91_AUTH_KEY. Restart the backend afterwards.",
+    "Optional UX fix in otp.js errMsg: the widget's failure object has the real reason in e.data.error / e.data.errors (here 'Widget Not Found !'). Read that so the toast is more useful than the generic 'Failed to send OTP'."
+  ],
+  "critical_code_review_comments": [
+    "otp.js: the try/catch around initSendOTP and the widgetPromise reset from iteration_16 are in place, and widget init now works.",
+    "otp.js errMsg ignores e.data.error / e.data.errors, so MSG91 error details never reach the user."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (only the /api/config check)", "frontend": "Widget loads and initializes; send OTP fails because MSG91 rejects the widgetId"},
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Send OTP was clicked exactly once in iteration_17 and MSG91 sent no SMS (400 Widget Not Found). Once the widget ID is corrected, retest: one Send OTP click for 9322225926, then the wrong OTP 000000. The phone input selector is [data-testid='login-phone-number'] and the navbar login button is [data-testid='nav-login-btn']. The MSG91 env vars are not in backend/.env (they come from the process environment).",
+  "rca of the issue": "The app code works through initSendOTP and the exposed methods. The failure is on MSG91's side: it does not recognize the configured widgetId ('Widget Not Found !' from sendOtp, 'Invalid Widget Id' from getWidgetProcess). The widget ID is most likely wrong or truncated (22 chars instead of the usual 24), or it belongs to a different account than the token. Fix: set the correct MSG91_WIDGET_ID."
+}

@@ -127,7 +127,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — MSG91 OTP Widget only (current)
 - SendOTP (/api/v5/otp) + MSG91_OTP_TEMPLATE_ID REMOVED. Frontend `lib/otp.js` loads https://verify.msg91.com/otp-provider.js (initSendOTP, exposeMethods, captchaRenderId msg91-captcha) → window.sendOtp('91XXXXXXXXXX') / window.verifyOtp(otp) → access token → POST /api/auth/verify-otp {mobile, access_token}. Backend verifies via POST /api/v5/widget/verifyAccessToken {authkey, access-token} and checks identifier matches.
 - /api/config: otp_mode (test|msg91_widget|server), msg91_widget_id, msg91_token_auth (MSG91_WIDGET_TOKEN).
-- iteration_16: backend PASS; frontend widget FAILS with "Token is missing!" until MSG91_WIDGET_TOKEN (widget tokenAuth) is set — REQUIRED by MSG91.
+- iteration_17: widget initializes with token ✅; MSG91 sendOtp → 400 {"error":"Widget Not Found !"}, getWidgetProcess → "Invalid Widget Id". Stored MSG91_WIDGET_ID is 22 hex chars (MSG91 IDs usually 24) → likely truncated/wrong account. Code OK; needs correct widget ID. frontend widget FAILS with "Token is missing!" until MSG91_WIDGET_TOKEN (widget tokenAuth) is set — REQUIRED by MSG91.
 
 ## Change (2026-06) — MSG91 OTP API (SMS), test mode
 - WhatsApp OTP approach dropped. `OTP_TEST_MODE=true` (backend env) → 123456 always works, no SMS sent.

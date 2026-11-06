@@ -677,8 +677,8 @@ def otp_provider_enabled() -> bool:
 
 # ---------------- MSG91 OTP Widget (client sends OTP, server verifies access token) ----------------
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY")
-MSG91_WIDGET_ID = os.environ.get("MSG91_WIDGET_ID")
-MSG91_WIDGET_TOKEN = os.environ.get("MSG91_WIDGET_TOKEN")
+MSG91_WIDGET_ID = (os.environ.get("MSG91_WIDGET_ID") or "").strip()
+MSG91_WIDGET_TOKEN = (os.environ.get("MSG91_WIDGET_TOKEN") or "").strip()
 OTP_TEST_MODE = os.environ.get("OTP_TEST_MODE", "").lower() == "true"
 TEST_OTP = "123456"
 MSG91_VERIFY_TOKEN_URL = "https://control.msg91.com/api/v5/widget/verifyAccessToken"

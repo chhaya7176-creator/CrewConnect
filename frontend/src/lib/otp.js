@@ -50,7 +50,8 @@ const loadWidget = (widgetId, tokenAuth) => {
   return widgetPromise;
 };
 
-const errMsg = (e, fallback) => e?.message || e?.error || (typeof e === "string" ? e : fallback);
+const errMsg = (e, fallback) =>
+  e?.data?.error || e?.data?.errors || e?.data?.message || e?.message || e?.error || (typeof e === "string" ? e : fallback);
 
 // Returns { message, demo_otp? }
 export async function requestOtp(mobile) {
