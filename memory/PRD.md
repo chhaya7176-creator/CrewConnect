@@ -121,6 +121,9 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Clickable banners**: `/banners` now returns `company_id` (the provider's user_id). Home banners are buttons → navigate to `/dashboard?company=<id>`. Dashboard reads `?company=` → opens "All Vacancies" tab filtered to that company via `/browse?company=<id>`; seeker view shows a "Showing postings by <name>" banner with a "Show all" clear button.
 - Verified via curl: /matches 91 postings sorted desc (100,83…), /browse has match_pct, /browse?company filters to 1 (Neptune Shipping), banners carry company_id; screenshot confirms badges render. (Self-tested; testing_agent skipped per user's cost sensitivity.)
 
+## Change (2026-06) — Twilio WhatsApp ready
+- Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
+
 ## Change (2026-06) — MSG91 OTP API (SMS), test mode
 - WhatsApp OTP approach dropped. `OTP_TEST_MODE=true` (backend env) → 123456 always works, no SMS sent.
 - Test mode off + `MSG91_AUTH_KEY` set → MSG91 `POST /api/v5/otp` (MSG91 generates OTP; `template_id` sent only if `MSG91_OTP_TEMPLATE_ID` exists) + `GET /api/v5/otp/verify`. Else Twilio Verify (prod) / demo (dev).

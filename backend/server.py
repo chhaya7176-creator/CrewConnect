@@ -799,6 +799,11 @@ async def company_is_paying(user_id: str) -> bool:
     return False
 
 
+def _wa_from() -> str:
+    f = (TWILIO_WHATSAPP_FROM or "").strip()
+    return f if f.startswith("whatsapp:") else f"whatsapp:{f}"
+
+
 async def _twilio_send(to_e164: str, rank: str) -> dict:
     body = f"A new matching {rank} is available on CrewingConnect."
 
@@ -814,7 +819,7 @@ async def _twilio_send(to_e164: str, rank: str) -> dict:
         if TWILIO_MESSAGING_SERVICE_SID:
             kwargs["messaging_service_sid"] = TWILIO_MESSAGING_SERVICE_SID
         else:
-            kwargs["from_"] = TWILIO_WHATSAPP_FROM
+            kwargs["from_"] = _wa_from()
         return c.messages.create(**kwargs)
 
     msg = await asyncio.to_thread(send_sync)
@@ -852,7 +857,7 @@ async def send_feedback_whatsapp(*, name: str, mobile: str, message: str):
             if TWILIO_MESSAGING_SERVICE_SID:
                 kwargs["messaging_service_sid"] = TWILIO_MESSAGING_SERVICE_SID
             else:
-                kwargs["from_"] = TWILIO_WHATSAPP_FROM
+                kwargs["from_"] = _wa_from()
             return c.messages.create(**kwargs)
 
         msg = await asyncio.to_thread(send_sync)
