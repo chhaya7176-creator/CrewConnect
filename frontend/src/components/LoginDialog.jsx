@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { ShieldCheck } from "lucide-react";
 
 export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [stage, setStage] = useState("mobile");
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
@@ -41,6 +43,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
       setMobile("");
       setOtp("");
       onSuccess?.();
+      if (data.has_profile) navigate("/dashboard");
     } catch (e) {
       toast.error(otpError(e, "Invalid OTP"));
     } finally {

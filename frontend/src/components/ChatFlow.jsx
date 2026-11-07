@@ -360,6 +360,11 @@ export const ChatFlow = () => {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
         login(data.token, data.user);
+        if (data.has_profile) {
+          toast.success("Welcome back! Taking you to your dashboard");
+          navigate("/dashboard");
+          return;
+        }
         toast.success("Mobile verified");
         advance(flow, idx);
       } catch (e) {

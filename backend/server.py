@@ -417,11 +417,13 @@ async def verify_otp(req: OTPVerify):
         await db.users.update_one({"id": user["id"]}, {"$set": {"mobile_key": key}})
         user["mobile_key"] = key
     token = create_token(user["id"], user["mobile"])
-    if req.role in ("seeker", "provider"):
+    has_profile = bool(await db.seekers.find_one({"user_id": user["id"]}, {"_id": 1})
+                       or await db.providers.find_one({"user_id": user["id"]}, {"_id": 1}))
+    if req.role in ("seeker", "provider") and not has_profile:
         await db.users.update_one({"id": user["id"]}, {"$set": {"role": req.role}})
         user["role"] = req.role
     user["is_admin"] = user["mobile"] in ADMIN_MOBILES
-    return {"token": token, "user": user}
+    return {"token": token, "user": user, "has_profile": has_profile}
 
 
 @api_router.get("/auth/me")
