@@ -1,0 +1,24 @@
+{
+  "summary": "Tested post-OTP routing only. Backend: started a separate temporary uvicorn on 127.0.0.1:8737 with OTP_TEST_MODE=true (8011 was in use) and ran 5 pytest cases against /api/auth/verify-otp: all passed. Existing seeker (+919000000001) and provider (+918080046051) get has_profile=true, and passing the other role does not change their role in the response or in the DB. Logging in without the +91 country code also works. A brand-new mobile gets has_profile=false and the role is set, and can be changed again on the next login. A wrong OTP returns 400. The temp server was killed and the test user it created was deleted (0 left). Frontend: used Playwright route interception (config otp_mode=test, mocked request-otp, and a mocked verify-otp returning a real JWT signed with JWT_SECRET for the existing seeker). ChatFlow seeker journey: has_profile=true shows the toast 'Welcome back! Taking you to your dashboard' and goes to /dashboard, which loads the real dashboard ('QA TEST Crew Captain'). has_profile=false shows the 'Mobile verified' toast, stays on /, and shows the CV upload step. LoginDialog: has_profile=true closes the dialog and goes to /dashboard; has_profile=false closes the dialog and stays on /. 4/4 frontend flows passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home chat (pre-existing, not in scope)", "issues": ["In the chat log, the user's mobile bubble shows up above the bot prompt 'Pick your country and enter your mobile number', so the order of messages looks wrong after sending the number."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_post_otp_routing.py", "/app/test_reports/pytest/post_otp.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "verify_otp only treats a user as having a profile if a seekers/providers doc has user_id equal to the user's id. That is correct as implemented. Some old data is inconsistent, e.g. user +919930867220 has role=provider but owns a seeker doc; such a user keeps role=provider and lands on the provider dashboard view.",
+    "ChatFlow drops the answers collected before the OTP step (e.g. rank) when it redirects a returning user to /dashboard. This matches the request but is worth knowing.",
+    "The provider chat journey's OTP step (after the RPSL step) uses the same code branch, but I did not run it end to end."
+  ],
+  "updated_files": ["/app/backend/tests/test_post_otp_routing.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% (4/4)"},
+  "seed_data_creation": "One TEST user (random +9170xxxxxxxx) was created by the pytest run on the temp server and deleted by id. No other data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_post_otp_routing.py needs env OTP_TEST_BASE pointing to a temp server: cd /app/backend; OTP_TEST_MODE=true python -m uvicorn server:app --port 8737. Run with: set -a; . ./.env; set +a; OTP_TEST_BASE=http://127.0.0.1:8737 pytest tests/test_post_otp_routing.py -n 0. Port 8011 is busy. In headless Playwright the LoginDialog PhoneField defaults to the +1 country; it does not matter when the API is mocked. Leftover TEST_Banner_5bb379 sponsored banner from earlier runs is showing on the home page."
+}
