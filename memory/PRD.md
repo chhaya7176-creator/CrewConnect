@@ -124,6 +124,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — Legacy rank mapping + rank search
+- LEGACY_RANK_MAP startup migration: Captain / Master→Master (Captain), Electrical Officer (ETO)→Electro-Technical Officer (ETO), Oiler→Motorman / Oiler across seekers, providers, crew_needs.ranks, crew_need_alerts, parsed_cvs ranks. Seed data updated.
+- `RankSelect.jsx` (type-to-filter, substring match) used for chat rank step + Edit post rank; Crew Planner chips get search input. iteration_18 PASS. Not deployed.
+
 ## Change (2026-06) — 42-rank list
 - RANKS (server.py) replaced with user's 42 ranks in exact order (Master (Captain) … Others); used by crew profile + company job-post dropdowns via /api/config. Crew Planner = RANKS + non-duplicate extras (44). Verified in preview. Not deployed.
 

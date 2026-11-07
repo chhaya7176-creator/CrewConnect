@@ -19,7 +19,7 @@ export const RankSelect = ({ value, onChange, options, testId, placeholder = "Se
         </button>
       </PopoverTrigger>
       <PopoverContent className="p-0 w-[--radix-popover-trigger-width] bg-[#12131A] border-white/10 text-[#F3F4F6]" align="start">
-        <Command className="bg-transparent text-[#F3F4F6]">
+        <Command className="bg-transparent text-[#F3F4F6]" filter={(v, s) => (v.toLowerCase().includes(s.trim().toLowerCase()) ? 1 : 0)}>
           <CommandInput placeholder="Type to search rank..." data-testid={`${testId}-search`} />
           <CommandList className="max-h-64">
             <CommandEmpty>No rank found.</CommandEmpty>

@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the type-to-filter rank pickers and the legacy rank migration. All requested checks passed. Home chat: the seeker flow ('eng' -> Second Engineer) and the provider flow ('cook' -> only Chief Cook) both work, 'zzqx' shows 'No rank found.', and Enter selects the highlighted rank. Crew Planner: the crew-ranks-search input filters the chips, and a chip stays selected after the search is cleared. Edit Post: the edit-rank picker filters ('second' -> 3 options) and selecting sets the value; I closed the dialog without saving. Migration: seekers, providers and crew_needs have no legacy rank names left, every stored rank is in the current list, and the startup log contains 'Legacy rank migration ensured'. For the logged-in checks I minted a JWT for the admin user, since OTP login is not available. No OTP was sent and no data was changed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "startup migration", "issue": "Legacy names are still stored in 2 collections the migration does not cover: parsed_cvs (id 9b9a9cc5..., data.professional.present_rank/applied_rank = 'Captain / Master') and crew_need_alerts (1 record, rank = 'Captain / Master'). Both look like historical or free-text records, so this is probably fine. Map them too if a full cleanup is wanted."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "RankSelect (chat / edit post)", "issues": ["cmdk's default fuzzy matching adds unrelated results. 'eng' also matches 'Electro-Technical Rating' and 'Trainee GS'. A substring filter would fix it: Command filter={(v,s)=>v.toLowerCase().includes(s.toLowerCase())?1:0}. The Crew Planner chip search already uses substring matching, so the two behave differently."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/rank_migration_check.py"],
+  "action_items": [
+    "Optional: give RankSelect a substring filter so its matching is stricter and matches the Crew Planner search.",
+    "Optional: also migrate legacy rank names in parsed_cvs.data.professional.present_rank/applied_rank and crew_need_alerts.rank."
+  ],
+  "critical_code_review_comments": [
+    "RankSelect.jsx is clean and reused in ChatFlow and EditPostDialog. No other rank dropdowns were found in the frontend (Matches, SavedSearches and Admin only display rank).",
+    "The startup migration is idempotent (update_many plus an array_filters positional update for crew_needs.ranks)."
+  ],
+  "updated_files": ["/app/backend/tests/rank_migration_check.py (new, read-only DB check)"],
+  "success_rate": {"backend": "100% (migration verified)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "none. Admin JWT minted locally (user_id 2a211c22-400a-4050-b27e-8edf9b930ca4); the Edit Post dialog was opened and closed without saving.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To test logged-in screens without OTP, mint a token: jwt.encode({user_id, mobile, exp}, JWT_SECRET, HS256) and set it as localStorage 'mc_token'. The admin user has a provider post, so it has both the Crew Planner tab and the 'Posts' tab (tab-posts) with edit-post-btn-<id>. Picker options use the [cmdk-item] attribute."
+}

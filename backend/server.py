@@ -2384,6 +2384,9 @@ async def seed_data():
         await db.seekers.update_many({"rank": old}, {"$set": {"rank": new}})
         await db.providers.update_many({"rank": old}, {"$set": {"rank": new}})
         await db.crew_needs.update_many({"ranks": old}, {"$set": {"ranks.$[r]": new}}, array_filters=[{"r": old}])
+        await db.crew_need_alerts.update_many({"rank": old}, {"$set": {"rank": new}})
+        for f in ("data.professional.present_rank", "data.professional.applied_rank"):
+            await db.parsed_cvs.update_many({f: old}, {"$set": {f: new}})
     logger.info("Legacy rank migration ensured")
 
 
