@@ -124,6 +124,9 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — 42-rank list
+- RANKS (server.py) replaced with user's 42 ranks in exact order (Master (Captain) … Others); used by crew profile + company job-post dropdowns via /api/config. Crew Planner = RANKS + non-duplicate extras (44). Verified in preview. Not deployed.
+
 ## Change (2026-06) — MSG91 OTP Widget only (current)
 - SendOTP (/api/v5/otp) + MSG91_OTP_TEMPLATE_ID REMOVED. Frontend `lib/otp.js` loads https://verify.msg91.com/otp-provider.js (initSendOTP, exposeMethods, captchaRenderId msg91-captcha) → window.sendOtp('91XXXXXXXXXX') / window.verifyOtp(otp) → access token → POST /api/auth/verify-otp {mobile, access_token}. Backend verifies via POST /api/v5/widget/verifyAccessToken {authkey, access-token} and checks identifier matches.
 - /api/config: otp_mode (test|msg91_widget|server), msg91_widget_id, msg91_token_auth (MSG91_WIDGET_TOKEN).

@@ -131,17 +131,21 @@ logger = logging.getLogger(__name__)
 
 # ---------------- Config / Dropdown data ----------------
 RANKS = [
-    "Captain / Master", "Chief Officer", "Second Officer", "Third Officer",
-    "Deck Cadet", "Chief Engineer", "Second Engineer", "Third Engineer",
-    "Fourth Engineer", "Engine Cadet", "Electrical Officer (ETO)", "Bosun",
-    "Able Seaman (AB)", "Ordinary Seaman (OS)", "Oiler", "Fitter",
-    "Chief Cook", "Steward / Messman",
+    "Master (Captain)", "Chief Engineer", "Chief Officer", "Second Engineer", "Second Officer",
+    "Third Engineer", "Third Officer", "Fourth Engineer", "Electro-Technical Officer (ETO)", "Bosun",
+    "Pumpman", "Fitter", "Motorman / Oiler", "Able Seaman (AB)", "Chief Cook",
+    "Ordinary Seaman (OS)", "Wiper", "Steward / Messman", "Deck Cadet", "Engine Cadet",
+    "Additional Officer", "Additional Fourth Engineer", "AEO", "Adnl. Master", "Adnl. CE",
+    "Trainee OS", "Trainee Wiper", "Trainee GS", "TME", "Trainee Fitter",
+    "Supernumerary", "Oiler-Cum-Fitter", "Additional Second Officer", "Additional Third Engineer", "Junior Officer",
+    "Junior Engineer", "Deck Fitter", "Electro-Technical Rating", "Additional Deck Officer", "Electrician",
+    "Deck Boy", "Others",
 ]
 # Extra ranks available ONLY in the company Crew Planner (not in chat/requirement dropdowns)
-CREW_PLANNER_RANKS = RANKS + [
+CREW_PLANNER_RANKS = RANKS + [r for r in [
     "Fourth Officer", "Junior Officer", "Assistant Electrical Officer (AETO)",
     "Trainee OS", "Trainee Wiper", "Trainee GS", "Trainee Fitter",
-]
+] if r not in RANKS]
 VESSEL_TYPES = [
     "Container", "Oil Tanker", "Chemical Tanker", "LNG / LPG Tanker",
     "Bulk Carrier", "General Cargo", "RoRo", "Passenger / Cruise",
