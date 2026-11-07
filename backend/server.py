@@ -146,6 +146,11 @@ CREW_PLANNER_RANKS = RANKS + [r for r in [
     "Fourth Officer", "Junior Officer", "Assistant Electrical Officer (AETO)",
     "Trainee OS", "Trainee Wiper", "Trainee GS", "Trainee Fitter",
 ] if r not in RANKS]
+LEGACY_RANK_MAP = {
+    "Captain / Master": "Master (Captain)",
+    "Electrical Officer (ETO)": "Electro-Technical Officer (ETO)",
+    "Oiler": "Motorman / Oiler",
+}
 VESSEL_TYPES = [
     "Container", "Oil Tanker", "Chemical Tanker", "LNG / LPG Tanker",
     "Bulk Carrier", "General Cargo", "RoRo", "Passenger / Cruise",
@@ -2308,7 +2313,7 @@ SAMPLE_SEEKERS = [
     {"rank": "Chief Engineer", "vessel_type": "Oil Tanker", "sea_time": "18–30 months", "coc": "Singapore",
      "us_visa": "Not Available", "other_visa": "", "name": "Wei Chen", "mobile": "+6591234567",
      "email": "wei.chen@example.com", "availability": "01/07/2026", "boosted": False},
-    {"rank": "Captain / Master", "vessel_type": "Container", "sea_time": "30+ months", "coc": "UK",
+    {"rank": "Master (Captain)", "vessel_type": "Container", "sea_time": "30+ months", "coc": "UK",
      "us_visa": "Valid", "other_visa": "UK", "name": "James Whitfield", "mobile": "+447700900123",
      "email": "james.w@example.com", "availability": "Immediate", "boosted": False},
     {"rank": "Second Officer", "vessel_type": "Bulk Carrier", "sea_time": "9–18 months", "coc": "Indonesia",
@@ -2326,7 +2331,7 @@ SAMPLE_PROVIDERS = [
     {"rank": "Chief Engineer", "vessel_type": "Oil Tanker", "sea_time": "18–30 months",
      "coc": ["India", "Singapore", "UK"], "us_visa": "Preferred", "company_name": "Oceanic Tankers Ltd",
      "email": "crewing@oceanictankers.com", "availability": "Immediate"},
-    {"rank": "Captain / Master", "vessel_type": "Container", "sea_time": "30+ months",
+    {"rank": "Master (Captain)", "vessel_type": "Container", "sea_time": "30+ months",
      "coc": ["Any"], "us_visa": "Must Have", "company_name": "BlueLine Container Co",
      "email": "hr@blueline.com", "availability": "01/08/2026"},
     {"rank": "Second Officer", "vessel_type": "Bulk Carrier", "sea_time": "0–9 months",
@@ -2374,6 +2379,12 @@ async def seed_data():
         if json.dumps(data, sort_keys=True) != before:
             await db.parsed_cvs.update_one({"id": cv["id"]}, {"$set": {"data": data}})
     logger.info("CV date migration ensured")
+    # map legacy rank names to the 42-rank list
+    for old, new in LEGACY_RANK_MAP.items():
+        await db.seekers.update_many({"rank": old}, {"$set": {"rank": new}})
+        await db.providers.update_many({"rank": old}, {"$set": {"rank": new}})
+        await db.crew_needs.update_many({"ranks": old}, {"$set": {"ranks.$[r]": new}}, array_filters=[{"r": old}])
+    logger.info("Legacy rank migration ensured")
 
 
 app.include_router(api_router)

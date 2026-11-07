@@ -33,9 +33,14 @@ const urgency = (dl) => {
   return { tone: "green", color: "#22c55e", pulse: "", dot: "", label: `${dl}d left` };
 };
 
-const RankMulti = ({ ranks, selected, onToggle }) => (
-  <div className="flex flex-wrap gap-2" data-testid="crew-ranks-multi">
-    {(ranks || []).map((r) => (
+const RankMulti = ({ ranks, selected, onToggle }) => {
+  const [q, setQ] = useState("");
+  const shown = (ranks || []).filter((r) => r.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+  <div>
+  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search rank..." className="bg-black/30 border-white/10 mb-2 h-9" data-testid="crew-ranks-search" />
+  <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto" data-testid="crew-ranks-multi">
+    {shown.map((r) => (
       <button
         type="button"
         key={r}
@@ -50,8 +55,11 @@ const RankMulti = ({ ranks, selected, onToggle }) => (
         {r}
       </button>
     ))}
+    {shown.length === 0 && <span className="text-xs text-[#8A8F9E]">No rank found.</span>}
   </div>
-);
+  </div>
+  );
+};
 
 const AddDialog = ({ open, onOpenChange, ranks, vesselTypes, onSaved }) => {
   const [vessel, setVessel] = useState("");

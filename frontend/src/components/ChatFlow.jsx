@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from "@/lib/otp";
+import { RankSelect } from "@/components/RankSelect";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -467,6 +468,10 @@ export const ChatFlow = () => {
           ))}
         </div>
       );
+    }
+
+    if (step.type === "dropdown" && step.key === "rank") {
+      return <RankSelect value="" onChange={(v) => handleValue(v)} options={step.options} testId="chat-dropdown" placeholder="Type or select your rank" optPrefix="opt-" />;
     }
 
     if (step.type === "dropdown") {
