@@ -675,7 +675,7 @@ export const ChatFlow = () => {
               return show ? (
                 <button
                   onClick={goBack}
-                  className="mb-2 inline-flex items-center gap-1.5 text-xs text-[#8A8F9E] hover:text-white transition-colors"
+                  className="mb-2 inline-flex items-center gap-1.5 text-xs text-[#FF7A2E] hover:text-white transition-colors"
                   data-testid="chat-back-btn"
                 >
                   <Undo2 className="w-3.5 h-3.5" /> Correct last answer
