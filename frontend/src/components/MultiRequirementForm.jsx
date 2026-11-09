@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Send, Copy } from "lucide-react";
+import { Plus, Trash2, Send, Copy, Pencil } from "lucide-react";
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { CocMultiSelect } from "@/components/CocMultiSelect";
@@ -10,6 +10,10 @@ const GUIDE = "text-[#FF7A2E] font-bold";
 const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], us_visa: "", joining: "Immediate", date: "" });
 const toDMY = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && r.us_visa && (r.joining === "Immediate" || r.date);
+const rowSummary = (r) => [
+  r.rank, r.vessel_type, `${r.sea_time} (${r.sea_time_priority})`, `COC: ${r.coc.join(", ")}`,
+  `US visa: ${r.us_visa}`, `Joining: ${r.joining === "Immediate" ? "Immediate" : toDMY(r.date)}`,
+].join(" · ");
 
 const Pills = ({ options, value, onPick, testPrefix }) => (
   <div className="flex flex-wrap gap-1.5">
@@ -58,11 +62,14 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
   const [busy, setBusy] = useState(false);
   const update = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const remove = (id) => setRows((rs) => rs.filter((r) => r.id !== id));
+  const foldDone = (rs) => rs.map((r) => (rowDone(r) ? { ...r, collapsed: true } : r));
   const duplicate = (id) => setRows((rs) => {
     const i = rs.findIndex((r) => r.id === id);
-    const copy = { ...rs[i], id: uidRow(), rank: "", coc: [...rs[i].coc] };
-    return [...rs.slice(0, i + 1), copy, ...rs.slice(i + 1)];
+    const copy = { ...rs[i], id: uidRow(), rank: "", coc: [...rs[i].coc], collapsed: false };
+    const folded = foldDone(rs);
+    return [...folded.slice(0, i + 1), copy, ...folded.slice(i + 1)];
   });
+  const addAnother = () => setRows((rs) => [...foldDone(rs), newRow()]);
   const ready = rows.length > 0 && rows.every(rowDone);
 
   const submit = async () => {
@@ -82,6 +89,11 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-[#FF7A2E]">Requirement {i + 1}</span>
               <div className="flex items-center gap-3">
+                {r.collapsed && (
+                  <button type="button" onClick={() => update(r.id, { collapsed: false })} className="text-[#FF7A2E] font-bold hover:text-white flex items-center gap-1 text-xs" data-testid={`req-${i}-edit-btn`}>
+                    <Pencil className="w-3.5 h-3.5" /> Edit
+                  </button>
+                )}
                 <button type="button" onClick={() => duplicate(r.id)} className="text-[#FF7A2E] font-bold hover:text-white flex items-center gap-1 text-xs" data-testid={`req-${i}-duplicate-btn`}>
                   <Copy className="w-3.5 h-3.5" /> Duplicate
                 </button>
@@ -92,6 +104,10 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
                 )}
               </div>
             </div>
+            {r.collapsed ? (
+              <p className="text-sm text-[#F3F4F6] leading-relaxed" data-testid={`req-${i}-summary`}>{rowSummary(r)}</p>
+            ) : (
+            <>
             <RankSelect value={r.rank} onChange={(v) => update(r.id, { rank: v })} options={cfg?.ranks} testId={`req-${i}-rank`} placeholder="Select rank (type to search)" placeholderClass={GUIDE} />
             <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} triggerClass="data-[placeholder]:text-[#FF7A2E] data-[placeholder]:font-bold" />
             <div className="text-xs font-bold text-[#FF7A2E]">Minimum sea time</div>
@@ -103,11 +119,13 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
             <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
             <div className="text-xs font-bold text-[#FF7A2E]">Joining date</div>
             <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
+            </>
+            )}
           </div>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="rounded-full border-[#FF7A2E]/60 bg-transparent hover:bg-white/5 gap-2 text-[#FF7A2E] font-bold" onClick={() => setRows((rs) => [...rs, newRow()])} data-testid="req-add-another-btn">
+        <Button type="button" variant="outline" className="rounded-full border-[#FF7A2E]/60 bg-transparent hover:bg-white/5 gap-2 text-[#FF7A2E] font-bold" onClick={addAnother} data-testid="req-add-another-btn">
           <Plus className="w-4 h-4" /> Add Another
         </Button>
         <Button type="button" className="flex-1 rounded-full bg-[#FF5A00] hover:bg-[#E04F00] gap-2" disabled={!ready || busy} onClick={submit} data-testid="req-submit-all-btn">
