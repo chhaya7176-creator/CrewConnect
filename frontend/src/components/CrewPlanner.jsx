@@ -117,7 +117,11 @@ const AddDialog = ({ open, onOpenChange, ranks, vesselTypes, onSaved }) => {
               <Label className="text-xs uppercase tracking-wider text-[#8A8F9E]">Vessel type</Label>
               <select className="w-full h-10 rounded-md bg-black/30 border border-white/10 px-3 text-sm text-[#F3F4F6]" value={vType} onChange={(e) => setVType(e.target.value)} data-testid="crew-vesseltype-input">
                 <option value="">Select type</option>
-                {(vesselTypes || []).map((t) => <option key={t} value={t}>{t}</option>)}
+                {(vesselTypes || []).map((g) => (
+                  <optgroup key={g.group} label={g.group}>
+                    {g.types.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -174,7 +178,7 @@ export const CrewPlanner = () => {
   };
 
   useEffect(() => {
-    api.get("/config").then((r) => { setRanks(r.data?.crew_planner_ranks || r.data?.ranks || []); setVesselTypes(r.data?.vessel_types || []); }).catch(() => {});
+    api.get("/config").then((r) => { setRanks(r.data?.crew_planner_ranks || r.data?.ranks || []); setVesselTypes(r.data?.vessel_type_groups || []); }).catch(() => {});
     api.get("/company/status").then((r) => setAccess(r.data?.crew_planner || null)).catch(() => {});
     api.get("/crew-need-alerts").then((r) => setAlerts(r.data?.alerts || [])).catch(() => {});
     load();

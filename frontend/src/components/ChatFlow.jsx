@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from "@/lib/otp";
 import { RankSelect } from "@/components/RankSelect";
+import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -479,6 +480,10 @@ export const ChatFlow = () => {
 
     if (step.type === "dropdown" && step.key === "rank") {
       return <RankSelect value="" onChange={(v) => handleValue(v)} options={step.options} testId="chat-dropdown" placeholder="Type or select your rank" optPrefix="opt-" />;
+    }
+
+    if (step.type === "dropdown" && step.key === "vessel_type") {
+      return <VesselTypeSelect onChange={(v) => handleValue(v)} groups={cfg?.vessel_type_groups} testId="chat-dropdown" optPrefix="opt-" />;
     }
 
     if (step.type === "dropdown") {

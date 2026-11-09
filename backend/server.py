@@ -151,11 +151,27 @@ LEGACY_RANK_MAP = {
     "Electrical Officer (ETO)": "Electro-Technical Officer (ETO)",
     "Oiler": "Motorman / Oiler",
 }
-VESSEL_TYPES = [
-    "Container", "Oil Tanker", "Chemical Tanker", "LNG / LPG Tanker",
-    "Bulk Carrier", "General Cargo", "RoRo", "Passenger / Cruise",
-    "Offshore / OSV", "Reefer", "Car Carrier",
+VESSEL_TYPE_GROUPS = [
+    {"group": "Cargo Ships", "types": [
+        "General Cargo Vessels", "Container Ships", "Bulk Carriers (Bulkers)", "Reefer Ships (Refrigerated Cargo)",
+        "Ro-Ro Ships (Roll-on/Roll-off)", "Livestock Carriers", "Heavy Lift / Project Cargo Vessels"]},
+    {"group": "Tankers", "types": [
+        "Crude Oil Tankers", "Product Tankers", "Chemical Tankers", "LNG Carriers (Liquefied Natural Gas)",
+        "LPG Carriers (Liquefied Petroleum Gas)", "Juice Tankers", "Wine Tankers"]},
+    {"group": "Passenger Vessels", "types": [
+        "Cruise Ships", "Ocean Liners", "Ferries (Pax / Car Ferries)", "High-Speed Craft (Catamarans/Hydrofoils)"]},
+    {"group": "Service & Specialized Vessels", "types": [
+        "Tugboats", "Dredgers", "Salvage Vessels", "Icebreakers", "Cable Layers", "Pipe Layers",
+        "Research Vessels", "Offshore Supply Vessels (OSVs)"]},
 ]
+VESSEL_TYPES = [t for g in VESSEL_TYPE_GROUPS for t in g["types"]]
+LEGACY_VESSEL_MAP = {
+    "Container": "Container Ships", "Oil Tanker": "Crude Oil Tankers", "Chemical Tanker": "Chemical Tankers",
+    "LNG / LPG Tanker": "LNG Carriers (Liquefied Natural Gas)", "Bulk Carrier": "Bulk Carriers (Bulkers)",
+    "General Cargo": "General Cargo Vessels", "RoRo": "Ro-Ro Ships (Roll-on/Roll-off)",
+    "Passenger / Cruise": "Cruise Ships", "Offshore / OSV": "Offshore Supply Vessels (OSVs)",
+    "Reefer": "Reefer Ships (Refrigerated Cargo)", "Car Carrier": "Ro-Ro Ships (Roll-on/Roll-off)",
+}
 SEA_TIME = ["0–9 months", "9–18 months", "18–30 months", "30+ months"]
 COC_SEEKER = [
     "India", "Indonesia", "UK", "Singapore", "Australia", "Bangladesh",
@@ -182,6 +198,7 @@ async def get_config():
         "ranks": RANKS,
         "crew_planner_ranks": CREW_PLANNER_RANKS,
         "vessel_types": VESSEL_TYPES,
+        "vessel_type_groups": VESSEL_TYPE_GROUPS,
         "sea_time": SEA_TIME,
         "coc_seeker": COC_SEEKER,
         "coc_provider": COC_PROVIDER,
@@ -2309,34 +2326,34 @@ async def root():
 
 # ---------------- Seed sample data ----------------
 SAMPLE_SEEKERS = [
-    {"rank": "Chief Engineer", "vessel_type": "Oil Tanker", "sea_time": "30+ months", "coc": "India",
+    {"rank": "Chief Engineer", "vessel_type": "Crude Oil Tankers", "sea_time": "30+ months", "coc": "India",
      "us_visa": "Valid", "other_visa": "Schengen", "name": "Rajesh Nair", "mobile": "+919812345670",
      "email": "rajesh.nair@example.com", "availability": "Immediate", "boosted": True},
-    {"rank": "Chief Engineer", "vessel_type": "Oil Tanker", "sea_time": "18–30 months", "coc": "Singapore",
+    {"rank": "Chief Engineer", "vessel_type": "Crude Oil Tankers", "sea_time": "18–30 months", "coc": "Singapore",
      "us_visa": "Not Available", "other_visa": "", "name": "Wei Chen", "mobile": "+6591234567",
      "email": "wei.chen@example.com", "availability": "01/07/2026", "boosted": False},
-    {"rank": "Master (Captain)", "vessel_type": "Container", "sea_time": "30+ months", "coc": "UK",
+    {"rank": "Master (Captain)", "vessel_type": "Container Ships", "sea_time": "30+ months", "coc": "UK",
      "us_visa": "Valid", "other_visa": "UK", "name": "James Whitfield", "mobile": "+447700900123",
      "email": "james.w@example.com", "availability": "Immediate", "boosted": False},
-    {"rank": "Second Officer", "vessel_type": "Bulk Carrier", "sea_time": "9–18 months", "coc": "Indonesia",
+    {"rank": "Second Officer", "vessel_type": "Bulk Carriers (Bulkers)", "sea_time": "9–18 months", "coc": "Indonesia",
      "us_visa": "Not Valid", "other_visa": "", "name": "Budi Santoso", "mobile": "+628123456789",
      "email": "budi.s@example.com", "availability": "15/07/2026", "boosted": True},
-    {"rank": "Able Seaman (AB)", "vessel_type": "Container", "sea_time": "18–30 months", "coc": "Philippines",
+    {"rank": "Able Seaman (AB)", "vessel_type": "Container Ships", "sea_time": "18–30 months", "coc": "Philippines",
      "us_visa": "Valid", "other_visa": "", "name": "Mario Reyes", "mobile": "+639171234567",
      "email": "mario.r@example.com", "availability": "Immediate", "boosted": False},
-    {"rank": "Third Engineer", "vessel_type": "LNG / LPG Tanker", "sea_time": "9–18 months", "coc": "India",
+    {"rank": "Third Engineer", "vessel_type": "LNG Carriers (Liquefied Natural Gas)", "sea_time": "9–18 months", "coc": "India",
      "us_visa": "Not Available", "other_visa": "", "name": "Arjun Menon", "mobile": "+919876500011",
      "email": "arjun.m@example.com", "availability": "10/08/2026", "boosted": False},
 ]
 
 SAMPLE_PROVIDERS = [
-    {"rank": "Chief Engineer", "vessel_type": "Oil Tanker", "sea_time": "18–30 months",
+    {"rank": "Chief Engineer", "vessel_type": "Crude Oil Tankers", "sea_time": "18–30 months",
      "coc": ["India", "Singapore", "UK"], "us_visa": "Preferred", "company_name": "Oceanic Tankers Ltd",
      "email": "crewing@oceanictankers.com", "availability": "Immediate"},
-    {"rank": "Master (Captain)", "vessel_type": "Container", "sea_time": "30+ months",
+    {"rank": "Master (Captain)", "vessel_type": "Container Ships", "sea_time": "30+ months",
      "coc": ["Any"], "us_visa": "Must Have", "company_name": "BlueLine Container Co",
      "email": "hr@blueline.com", "availability": "01/08/2026"},
-    {"rank": "Second Officer", "vessel_type": "Bulk Carrier", "sea_time": "0–9 months",
+    {"rank": "Second Officer", "vessel_type": "Bulk Carriers (Bulkers)", "sea_time": "0–9 months",
      "coc": ["Indonesia", "India", "Any"], "us_visa": "Not Required", "company_name": "Global Bulk Shipping",
      "email": "careers@globalbulk.com", "availability": "Immediate"},
 ]
@@ -2390,6 +2407,11 @@ async def seed_data():
         for f in ("data.professional.present_rank", "data.professional.applied_rank"):
             await db.parsed_cvs.update_many({f: old}, {"$set": {f: new}})
     logger.info("Legacy rank migration ensured")
+    for old, new in LEGACY_VESSEL_MAP.items():
+        for coll in ("seekers", "providers", "crew_needs", "crew_need_alerts"):
+            await db[coll].update_many({"vessel_type": old}, {"$set": {"vessel_type": new}})
+        await db.saved_searches.update_many({"criteria.vessel_type": old}, {"$set": {"criteria.vessel_type": new}})
+    logger.info("Legacy vessel type migration ensured")
 
 
 app.include_router(api_router)

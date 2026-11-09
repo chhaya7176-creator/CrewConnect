@@ -43,7 +43,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
       setMobile("");
       setOtp("");
       onSuccess?.();
-      if (data.has_profile) navigate("/dashboard");
+      navigate("/dashboard");
     } catch (e) {
       toast.error(otpError(e, "Invalid OTP"));
     } finally {

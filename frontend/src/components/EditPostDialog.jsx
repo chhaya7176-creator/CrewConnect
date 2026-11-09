@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatDateInput } from "@/lib/formatDate";
 import { RankSelect } from "@/components/RankSelect";
+import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { Textarea } from "@/components/ui/textarea";
 import { Sparkles } from "lucide-react";
 
@@ -165,7 +166,7 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
             <RankSelect value={form.rank} onChange={(v) => set("rank", v)} options={cfg?.ranks} testId="edit-rank" />
           </Fld>
           <Fld label="Vessel type">
-            <Dropdown value={form.vessel_type} onChange={(v) => set("vessel_type", v)} options={isCompany ? ["Any", ...(cfg?.vessel_types || [])] : cfg?.vessel_types} testId="edit-vessel" />
+            <VesselTypeSelect value={form.vessel_type} onChange={(v) => set("vessel_type", v)} groups={cfg?.vessel_type_groups} withAny={isCompany} testId="edit-vessel" optPrefix="edit-vessel-opt-" />
           </Fld>
 
           <Fld label={isCompany ? "Min. sea time" : "Sea time"}>
