@@ -6,9 +6,9 @@ import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { CocMultiSelect } from "@/components/CocMultiSelect";
 
 const uidRow = () => Math.random().toString(36).slice(2);
-const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], joining: "Immediate", date: "" });
+const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], us_visa: "", joining: "Immediate", date: "" });
 const toDMY = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
-const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && (r.joining === "Immediate" || r.date);
+const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && r.us_visa && (r.joining === "Immediate" || r.date);
 
 const Pills = ({ options, value, onPick, testPrefix }) => (
   <div className="flex flex-wrap gap-1.5">
@@ -67,7 +67,7 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
   const submit = async () => {
     setBusy(true);
     await onSubmit(rows.map((r) => ({
-      rank: r.rank, vessel_type: r.vessel_type, sea_time: r.sea_time, sea_time_priority: r.sea_time_priority, coc: r.coc,
+      rank: r.rank, vessel_type: r.vessel_type, sea_time: r.sea_time, sea_time_priority: r.sea_time_priority, coc: r.coc, us_visa: r.us_visa,
       availability: r.joining === "Immediate" ? "Immediate" : toDMY(r.date),
     })));
     setBusy(false);
@@ -98,6 +98,8 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
             <Pills options={["Mandatory", "Preferred"]} value={r.sea_time_priority} onPick={(v) => update(r.id, { sea_time_priority: v })} testPrefix={`req-${i}-seatime-priority`} />
             <div className="text-xs text-[#8A8F9E]">Acceptable COC</div>
             <CocMultiSelect value={r.coc} onChange={(v) => update(r.id, { coc: v })} options={cfg?.coc_provider} testId={`req-${i}-coc`} />
+            <div className="text-xs text-[#8A8F9E]">US Visa requirement</div>
+            <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
             <div className="text-xs text-[#8A8F9E]">Joining date</div>
             <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
           </div>

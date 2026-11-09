@@ -47,8 +47,7 @@ const buildSeekerSteps = (cfg) => [
 ];
 
 const buildProviderSteps = (cfg) => [
-  { key: "us_visa", bot: "US Visa requirement for these roles?", type: "quick", options: cfg.us_visa_provider },
-  { key: "mobile", bot: "Pick your country and enter your mobile number for OTP verification.", type: "mobile", placeholder: "Mobile number" },
+  { key: "mobile", bot: "Let's start — pick your country and enter your mobile number for OTP verification.", type: "mobile", placeholder: "Mobile number" },
   { key: "is_rpsl", bot: "Are you an RPSL-valid company (licensed by DG Shipping)?", type: "dropdown", options: ["Yes", "No"] },
   { key: "rpsl_number", bot: "Enter your company's RPSL (Recruitment &amp; Placement Services Licence) number. We'll verify it against the DG Shipping approved list and fetch your company name.", type: "text", placeholder: "e.g. RPSL-MUM-162077" },
   { key: "otp", bot: "Enter the 6-digit OTP you received.", type: "otp" },

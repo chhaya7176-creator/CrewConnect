@@ -274,11 +274,11 @@ class RequirementRow(BaseModel):
     sea_time: str
     sea_time_priority: Optional[str] = "Mandatory"
     coc: List[str]
+    us_visa: str
 
 
 class ProviderBulkRequirements(BaseModel):
     coc_priority: Optional[str] = "Mandatory"
-    us_visa: str
     us_visa_priority: Optional[str] = "Preferred"
     mobile: str
     consent: bool
@@ -556,7 +556,7 @@ async def create_provider_bulk(body: ProviderBulkRequirements, user=Depends(get_
     if not rows:
         raise HTTPException(status_code=400, detail="Add at least one complete requirement")
     for i, r in enumerate(rows, 1):
-        if not (r.rank and r.vessel_type and r.availability and r.sea_time and r.coc):
+        if not (r.rank and r.vessel_type and r.availability and r.sea_time and r.coc and r.us_visa):
             raise HTTPException(status_code=400, detail=f"Requirement {i} is incomplete")
         if r.availability != "Immediate" and not _parse_dmy(r.availability):
             raise HTTPException(status_code=400, detail=f"Requirement {i}: joining date must be Immediate or DD/MM/YYYY")
