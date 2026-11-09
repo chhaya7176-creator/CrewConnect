@@ -127,6 +127,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Resend OTP + verify retry
 - lib/otp.js caches MSG91 access token per mobile (retry never re-submits OTP → fixes "otp already verified"); `resendOtp` uses window.retryOtp("11") (SMS). Backend verifyAccessToken retries 3x on timeout/network errors (root cause seen in logs: ConnectTimeout).
 - `ResendOtp.jsx` in chat OTP step + Login popup: enabled immediately after a failed verify, else after 30s.
+- Finished rows fold into a one-line summary on Add Another / Duplicate (Edit / Duplicate / Remove kept). iteration_26 PASS.
 - Multi-req form guiding text bold orange. iteration_25 PASS. Not deployed.
 
 ## Change (2026-06) — Company multi-requirement form

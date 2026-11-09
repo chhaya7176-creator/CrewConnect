@@ -1,0 +1,17 @@
+{
+  "summary": "Frontend-only test of folding finished rows in the company multi-requirement form. I used one Playwright run with route mocks: config (otp_mode=test), request-otp, verify-otp, auth/me and bulk submit. No real OTP was sent and nothing was written to the DB. All scenarios pass. (1) An incomplete row (only sea time set) does NOT fold when Add Another is clicked: req-0-summary count was 0 and the rank select was still shown. (2) A finished row 0 folds when Add Another is clicked. The summary reads exactly 'Chief Engineer · Crude Oil Tankers · 18–30 months (Mandatory) · COC: India, UK · US visa: Must Have · Joining: Immediate'. The folded header has Edit, Duplicate and Remove. Row 1 is open and blank. (3) A custom date 2027-03-15 shows as 'Joining: 15/03/2027' in the summary. (4) Duplicate on finished row 1 folds rows 0 and 1. The copy is inserted at row 2, open, with rank empty and vessel, sea time, COC and date copied. Duplicate on folded row 0 inserts its copy at index 1, open, and the original row 1 moves to index 2, still folded. (5) Edit expands the row with all values intact. After changing the visa to Not Required and clicking Add Another, the summary updates. (6) Submit with a mix of rows (row 0 open, rows 1-3 folded): the payload had all 4 rows with correct values and no 'collapsed' key, and the done panel appeared. (7) Regression: the orange bold labels look unchanged in the screenshots. git diff shows only MultiRequirementForm.jsx changed, so Resend OTP is untouched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: a row that is folded stays folded even if it later becomes incomplete. This cannot happen from the UI today, because a folded row can't be edited without first being expanded.",
+    "Minor: Duplicate on a row that is still open and incomplete does not fold that source row (by design, since only finished rows fold)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "100% (6/6 scenarios)"},
+  "seed_data_creation": "None. All auth and bulk endpoints were mocked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same mocks as iteration_24 and 25. Flow: role-provider-btn -> chat-phone-number '9812345678' (localStorage mc_country=IN) -> chat-dropdown/opt-No -> chat-text-input OTP -> quick-Yes -> company -> email -> multi-req-form. Row option testids: req-i-rank-opt-<rank>, req-i-vessel-opt-<type>, req-i-coc-opt-<c>, req-i-seatime-<v>, req-i-usvisa-<v>, req-i-joining-custom, req-i-date."
+}
