@@ -124,6 +124,11 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — Grouped vessel types + login routing
+- VESSEL_TYPE_GROUPS (4 groups, 26 types) in /config (`vessel_type_groups`, flat `vessel_types`). `VesselTypeSelect.jsx` grouped dropdown in chat + Edit post (company has "Any"); Crew Planner uses optgroups.
+- LEGACY_VESSEL_MAP startup migration (seekers, providers, crew_needs, crew_need_alerts, saved_searches.criteria); seed data updated.
+- LoginDialog: always → /dashboard after OTP. Chatbot: finish + save submission, then /dashboard + confirmation. iteration_21 PASS. Not deployed.
+
 ## Change (2026-06) — Returning users skip onboarding
 - /auth/verify-otp returns `has_profile` (any seekers/providers doc for user); role not overwritten if profile exists. ChatFlow + LoginDialog navigate to /dashboard when has_profile. iteration_19 PASS. Not deployed.
 - ChatFlow (2026-06 update): returning users are NOT redirected at OTP; flow continues, submission saved, then /dashboard + toast "Your requirement/profile was submitted successfully". LoginDialog still redirects immediately. iteration_20 PASS. user's mobile bubble above the bot's mobile prompt.
