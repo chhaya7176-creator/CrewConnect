@@ -696,7 +696,7 @@ export const ChatFlow = () => {
               const otpIdx = flow.findIndex((f) => f.type === "otp");
               const pastAuth = otpIdx >= 0 && idx > otpIdx;
               const prev = flow[idx - 1];
-              const show = !done && step && idx > 0 && !typing && step.type !== "otp"
+              const show = !done && step && idx > 0 && !typing && step.type !== "otp" && step.type !== "multireq"
                 && (pastAuth ? (prev && prev.type !== "otp" && prev.type !== "mobile") : true);
               return show ? (
                 <button

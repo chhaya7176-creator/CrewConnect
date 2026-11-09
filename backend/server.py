@@ -552,9 +552,14 @@ async def create_provider(req: ProviderRequirement, user=Depends(get_current_use
 @api_router.post("/provider/requirements/bulk")
 async def create_provider_bulk(body: ProviderBulkRequirements, user=Depends(get_current_user)):
     """Company submits several requirements at once — each saved as its own requirement."""
-    rows = [r for r in body.requirements if r.rank and r.vessel_type and r.availability]
+    rows = body.requirements
     if not rows:
         raise HTTPException(status_code=400, detail="Add at least one complete requirement")
+    for i, r in enumerate(rows, 1):
+        if not (r.rank and r.vessel_type and r.availability):
+            raise HTTPException(status_code=400, detail=f"Requirement {i} is incomplete")
+        if r.availability != "Immediate" and not _parse_dmy(r.availability):
+            raise HTTPException(status_code=400, detail=f"Requirement {i}: joining date must be Immediate or DD/MM/YYYY")
     common = body.model_dump(exclude={"requirements"})
     created = []
     for r in rows:

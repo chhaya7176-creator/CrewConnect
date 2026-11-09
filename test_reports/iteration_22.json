@@ -1,0 +1,26 @@
+{
+  "summary": "Tested the multi-requirement form for company users and the removal of availability_priority. BACKEND: 6/6 pytest checks passed. POST /api/provider/requirements/bulk returns 400 for an empty list and for all-incomplete rows, and 401/403 without auth. With 3 rows it creates 3 separate providers docs. Each doc has its own rank, vessel_type and availability (Immediate or DD/MM/YYYY) and shares sea_time, sea_time_priority, coc, us_visa, company_name and email. Each has a template summary and no availability_priority field, even when the client sends one. The DB has 0 providers docs with availability_priority. GET /api/dashboard and /api/matches contain no availability_priority. FRONTEND: 100% passed, using Playwright mocks of config otp_mode=test, request-otp and verify-otp, with real JWTs and a real backend for the bulk submit. (1) Company chat order is sea_time -> Mandatory/Preferred -> COC multiselect -> US visa -> mobile -> is_rpsl=No -> OTP -> consent -> company name -> email -> multi-req-form. There are no rank or vessel questions, no joining-timeline or readiness priority step, and no AI review step. (2) Form: the remove button is hidden with 1 row. Submit stays disabled until every row is complete, including when Custom date is picked but no date is entered. Searching rank 'Chief Eng' shows only 'Chief Engineer'. The vessel dropdown shows 4 groups. Add Another goes to 4 rows (label 'Submit 4 requirements'). Removing row 4 goes back to 3, and the remaining rows keep their values. (3) New user, 3 rows with one custom date 2026-04-20: bulk returns 200, the chat shows '✅ 3 requirements have been submitted successfully...' and goto-dashboard-btn. Mongo has 3 docs, the custom row stored as '20/04/2026'. (4) Returning user (has_profile=true): redirects to /dashboard with the toast '3 requirements were submitted successfully', and the dashboard shows 3 Requirements. (5) Seeker regression: rank is the first question, then the mobile step. (6) Matches.jsx: the Joining field has no tag prop. I checked this in the code only; I did not check the rendered card.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/provider/requirements/bulk", "issue": "When complete and incomplete rows are mixed, the incomplete rows are dropped silently with 200 instead of returning a 400 or a warning. availability is not validated as 'Immediate' or DD/MM/YYYY, and rank and vessel_type are not checked against the config lists. Rows are inserted one by one, so if a later insert fails the earlier ones stay saved."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "Chat multi-req form", "issues": ["The 'Correct last answer' button shows on the multi-req step. Clicking it steps back to email and loses every row entered so far, with no confirmation."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_multi_requirements.py", "/app/backend/tests/chatflow_returning_setup.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: hide chat-back-btn on the multireq step, or keep the rows when going back",
+    "Optional: return 400 or a warning when some bulk rows are incomplete instead of dropping them silently; validate the availability format"
+  ],
+  "critical_code_review_comments": [
+    "submitRequirements spreads the whole form into the payload, so the 'otp' value (123456) and mobile are sent to /provider/requirements/bulk. Pydantic ignores the extra fields, but the OTP should not be sent.",
+    "MultiRequirementForm sets the date input min to new Date().toISOString(), which is a UTC date. Just after midnight in IST, the min can be yesterday.",
+    "The template summary still says 'Preferred COC:' even when coc_priority is Mandatory. This is pre-existing.",
+    "The bulk endpoint calls create_provider once per row, so the consent update and the notify_company_of_boosted_matches call repeat for every row."
+  ],
+  "updated_files": ["/app/backend/tests/test_multi_requirements.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% (company new + returning multi flow, form validation/add/remove, seeker regression)"},
+  "seed_data_creation": "Created 3 TEST_ users with chatflow_returning_setup.py and 1 TEST_ user in pytest, which created 9 provider docs in total. All were deleted by user_id or id, and I checked that 0 remain. No existing data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use python tests/chatflow_returning_setup.py setup|check|cleanup. Mock /api/config (otp_mode='test'), request-otp and verify-otp in Playwright, and set localStorage mc_country=IN. Radix select options can sit outside the viewport. Use click(force=True), and if that fails, focus the option and press Enter. The vessel option name is 'Bulk Carriers (Bulkers)'. sea_time options are '0–9 months' etc. with an en dash; us_visa_provider options are Must Have / Preferred / Not Required."
+}

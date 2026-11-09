@@ -124,6 +124,11 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — Company multi-requirement form
+- Provider chat: sea_time, sea_time_priority, COC, US visa → mobile → RPSL → OTP → consent → company → email → `MultiRequirementForm` (rows: RankSelect, VesselTypeSelect, Joining Immediate/Custom date; Add Another / Remove; submit all). No rank/vessel pre-OTP, no review step.
+- `POST /api/provider/requirements/bulk` → one providers doc per row (template summary), all rows validated (400 on incomplete / bad date).
+- availability_priority removed everywhere (model, UI, API, $unset in DB). Sea-time priority kept. iteration_22 PASS + fixes (back button hidden on form, strict row validation). Not deployed.
+
 ## Change (2026-06) — Grouped vessel types + login routing
 - VESSEL_TYPE_GROUPS (4 groups, 26 types) in /config (`vessel_type_groups`, flat `vessel_types`). `VesselTypeSelect.jsx` grouped dropdown in chat + Edit post (company has "Any"); Crew Planner uses optgroups.
 - LEGACY_VESSEL_MAP startup migration (seekers, providers, crew_needs, crew_need_alerts, saved_searches.criteria); seed data updated.
