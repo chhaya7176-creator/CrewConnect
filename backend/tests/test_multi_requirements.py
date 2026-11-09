@@ -33,7 +33,7 @@ def hdr():
 
 
 def common(**kw):
-    d = {"sea_time": "12 months", "sea_time_priority": "Preferred", "coc": ["India", "UK"], "us_visa": "Required",
+    d = {"sea_time": "9–18 months", "sea_time_priority": "Preferred", "coc": ["India", "UK"], "us_visa": "Must Have",
          "mobile": MOBILE, "consent": True, "company_name": "TEST_Co", "email": "test_co@example.com",
          "is_rpsl": False, "rpsl_number": ""}
     d.update(kw)
@@ -49,7 +49,7 @@ def test_bulk_empty_400():
 # Bulk: all rows incomplete -> 400
 def test_bulk_incomplete_400():
     r = requests.post(f"{BASE_URL}/api/provider/requirements/bulk",
-                      json=common(requirements=[{"rank": "", "vessel_type": "Bulk Carriers", "availability": "Immediate"}]),
+                      json=common(requirements=[{"rank": "", "vessel_type": "Bulk Carriers (Bulkers)", "availability": "Immediate", "sea_time": "9–18 months", "coc": ["India"], "us_visa": "Must Have"}]),
                       headers=hdr())
     assert r.status_code == 400, r.text
 
@@ -62,9 +62,12 @@ def test_bulk_unauth():
 
 # Bulk: 3 rows -> 3 separate docs, shared fields, no availability_priority
 def test_bulk_three_rows_persisted():
-    rows = [{"rank": "Master", "vessel_type": "Bulk Carriers", "availability": "Immediate"},
+    rows = [{"rank": "Master (Captain)", "vessel_type": "Bulk Carriers (Bulkers)", "availability": "Immediate"},
             {"rank": "Chief Officer", "vessel_type": "Product Tankers", "availability": "15/03/2026"},
-            {"rank": "2nd Engineer", "vessel_type": "Dredgers", "availability": "Immediate"}]
+            {"rank": "Second Engineer", "vessel_type": "Dredgers", "availability": "Immediate"}]
+    # per-row experience fields (moved from shared chat answers into each row)
+    for x in rows:
+        x.update({"sea_time": "9–18 months", "sea_time_priority": "Preferred", "coc": ["India", "UK"], "us_visa": "Must Have"})
     r = requests.post(f"{BASE_URL}/api/provider/requirements/bulk", json=common(requirements=rows, availability_priority="Mandatory"), headers=hdr())
     assert r.status_code == 200, r.text
     d = r.json()
@@ -78,8 +81,8 @@ def test_bulk_three_rows_persisted():
         doc = by_rank[row["rank"]]
         assert doc["vessel_type"] == row["vessel_type"]
         assert doc["availability"] == row["availability"]
-        assert doc["sea_time"] == "12 months" and doc["sea_time_priority"] == "Preferred"
-        assert doc["coc"] == ["India", "UK"] and doc["us_visa"] == "Required"
+        assert doc["sea_time"] == "9–18 months" and doc["sea_time_priority"] == "Preferred"
+        assert doc["coc"] == ["India", "UK"] and doc["us_visa"] == "Must Have"
         assert doc["company_name"] == "TEST_Co" and doc["email"] == "test_co@example.com"
         assert row["rank"] in doc["summary"] and row["availability"] in doc["summary"]
         assert "availability_priority" not in doc

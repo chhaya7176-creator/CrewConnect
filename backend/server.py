@@ -560,6 +560,10 @@ async def create_provider_bulk(body: ProviderBulkRequirements, user=Depends(get_
             raise HTTPException(status_code=400, detail=f"Requirement {i} is incomplete")
         if r.availability != "Immediate" and not _parse_dmy(r.availability):
             raise HTTPException(status_code=400, detail=f"Requirement {i}: joining date must be Immediate or DD/MM/YYYY")
+        if (r.rank not in RANKS or r.vessel_type not in VESSEL_TYPES or r.sea_time not in SEA_TIME
+                or r.us_visa not in US_VISA_PROVIDER or r.sea_time_priority not in ("Mandatory", "Preferred")
+                or any(c not in COC_PROVIDER for c in r.coc)):
+            raise HTTPException(status_code=400, detail=f"Requirement {i} has an invalid option")
     common = body.model_dump(exclude={"requirements"})
     created = []
     for r in rows:

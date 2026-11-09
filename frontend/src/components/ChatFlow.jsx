@@ -382,7 +382,8 @@ export const ChatFlow = () => {
   };
 
   const submitRequirements = async (rows) => {
-    const payload = { ...form, consent: true, requirements: rows };
+    const { otp: _otp, ...rest } = form;
+    const payload = { ...rest, consent: true, requirements: rows };
     try {
       const res = await api.post("/provider/requirements/bulk", payload);
       const n = res.data.count;

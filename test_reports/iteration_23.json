@@ -1,0 +1,26 @@
+{
+  "summary": "Tested per-row experience fields (sea time, sea-time priority, COC, US visa) and the Duplicate row button in the company multi-requirement form. BACKEND: 14/14 pytest passed. A new file, test_per_row_requirements.py, has 8 tests: 400 'Requirement 2 is incomplete' when a row has an empty sea_time, coc or us_visa, with nothing inserted; 422 when the field is absent; 400 for a bad date; and 3 rows with different sea_time/priority/coc/us_visa giving 3 docs, each with its own values and the shared company_name/email/mobile. The old test_multi_requirements.py was updated to the per-row schema. FRONTEND: 100% passed. Playwright mocked config otp_mode=test, request-otp and verify-otp with real JWTs; the bulk submit went to the real backend. (1) Company chat goes mobile -> is_rpsl No -> OTP -> consent -> company -> email -> multi-req-form, with no sea time, COC or US visa questions. (2) Row: rank search works, the vessel dropdown is grouped, sea time pills come from config, Mandatory is the default priority, and COC search 'Ind' shows India and Indonesia. Picking Any clears India and UK; picking Singapore removes Any. US visa pills work, and Custom date without a date keeps Submit disabled. Submit stays disabled until every field in every row is filled. (3) Duplicate puts a copy directly below with every value copied (vessel, sea time, Preferred, COC, US visa, custom date) except rank, which is empty. Adding UK to the copy's COC left the original unchanged. (4) Add Another adds a blank row with Mandatory selected and empty COC; Remove works. (5) New user, 3 rows with different values: Mongo holds 3 docs with the correct per-row values, the chat shows the success message, and goto-dashboard-btn appears. (6) Returning user (has_profile=true), 2 rows made with Duplicate: redirects to /dashboard with the toast '2 requirements were submitted successfully', and the dashboard shows 2 Requirements. (7) Seeker regression: rank is still the first step.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/provider/requirements/bulk", "issue": "sea_time, us_visa, rank and vessel_type are not checked against the config lists, so any string is accepted. sea_time_priority is not limited to Mandatory/Preferred. Rows are inserted one by one, so a failure partway through leaves the earlier rows saved."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "Chat multi-req form", "issues": ["Each row is now about 400px tall, but the rows container is still max-h-[22rem]. At 1080p only about one row is visible at a time, which makes comparing rows awkward. Consider collapsing completed rows or giving the container more height.", "The 'Correct last answer' (chat-back-btn) issue reported in iteration_22 is not fixed: it still resets all rows."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_per_row_requirements.py", "/app/backend/tests/test_multi_requirements.py", "/app/backend/tests/chatflow_returning_setup.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: validate sea_time, us_visa and sea_time_priority against the config values in RequirementRow",
+    "Optional: stop sending form.otp in the submitRequirements payload. It is still sent: the payload included otp '123456'",
+    "Optional: increase the height of the multi-req rows container or make rows collapsible"
+  ],
+  "critical_code_review_comments": [
+    "submitRequirements still spreads the whole form, including otp and is_rpsl, into the bulk payload.",
+    "Duplicate also copies the custom date. That is the intended behaviour, but if the original date has already passed, the copy keeps a date older than the input's min without warning. The same applies to the original row.",
+    "The date min uses toISOString() (a UTC date), so just after midnight in IST it can be off by one day. This is pre-existing."
+  ],
+  "updated_files": ["/app/backend/tests/test_per_row_requirements.py", "/app/backend/tests/test_multi_requirements.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100%"},
+  "seed_data_creation": "Created 3 TEST_ users with chatflow_returning_setup.py, which led to 5 provider docs, plus 1 TEST_ user in pytest. All were deleted by user_id. No existing data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run python tests/chatflow_returning_setup.py setup|check|cleanup (tokens are in /tmp/chatflow_test_users.json). Mock /api/config (otp_mode='test'), request-otp and verify-otp in Playwright, and set localStorage mc_country=IN. Phone input: chat-phone-number. The rank option is 'Master (Captain)' and there is 'Second Engineer'; the vessel option is 'Bulk Carriers (Bulkers)'. sea_time values use an en dash ('9–18 months'). US visa options: Must Have / Preferred / Not Required. Close the COC popover with Escape."
+}
