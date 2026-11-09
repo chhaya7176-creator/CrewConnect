@@ -127,6 +127,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Company multi-requirement form
 - Provider chat: sea_time, sea_time_priority, COC, US visa → mobile → RPSL → OTP → consent → company → email → `MultiRequirementForm` (rows: RankSelect, VesselTypeSelect, Joining Immediate/Custom date; Add Another / Remove; submit all). No rank/vessel pre-OTP, no review step.
 - `POST /api/provider/requirements/bulk` → one providers doc per row (template summary), all rows validated (400 on incomplete / bad date).
+- Update: sea time, sea-time priority, COC (CocMultiSelect) and US visa are now PER ROW; company chat starts at mobile. Duplicate row button (copies all but rank). Bulk endpoint validates every option against config lists. iteration_23/24 PASS.
 - availability_priority removed everywhere (model, UI, API, $unset in DB). Sea-time priority kept. iteration_22 PASS + fixes (back button hidden on form, strict row validation). Not deployed.
 
 ## Change (2026-06) — Grouped vessel types + login routing
