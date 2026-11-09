@@ -66,6 +66,7 @@ const buildProviderSteps = (cfg) => [
 export const ChatFlow = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const returningRef = useRef(false);
   const [cfg, setCfg] = useState(null);
   const [role, setRole] = useState(null);
   const [flow, setFlow] = useState([]);
@@ -360,12 +361,8 @@ export const ChatFlow = () => {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
         login(data.token, data.user);
-        if (data.has_profile) {
-          toast.success("Welcome back! Taking you to your dashboard");
-          navigate("/dashboard");
-          return;
-        }
-        toast.success("Mobile verified");
+        returningRef.current = !!data.has_profile;
+        toast.success(data.has_profile ? "Welcome back! Let's finish your submission" : "Mobile verified");
         advance(flow, idx);
       } catch (e) {
         addBot("⚠️ " + otpError(e, "Invalid OTP, try again."));
@@ -396,6 +393,11 @@ export const ChatFlow = () => {
     try {
       const endpoint = role === "seeker" ? "/seeker/profile" : "/provider/requirement";
       const res = await api.post(endpoint, payload);
+      if (returningRef.current) {
+        toast.success(role === "seeker" ? "Your profile was submitted successfully" : "Your requirement was submitted successfully");
+        navigate("/dashboard");
+        return;
+      }
       const link = `${window.location.origin}/?ref=${res.data.referral_code}`;
       setDone({ link, referral: res.data.referral_code });
       addUser("Submit ✓");
