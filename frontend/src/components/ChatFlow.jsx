@@ -363,7 +363,7 @@ export const ChatFlow = () => {
         advance(flow, idx);
       } catch (e) {
         setOtpFailed(true);
-        addBot("⚠️ " + otpError(e, "Invalid OTP, try again.") + " You can try again or tap Resend OTP.");
+        addBot("⚠️ " + otpError(e, "Invalid OTP, try again.") + " Or tap Resend OTP below for a new code.");
       }
       return;
     }

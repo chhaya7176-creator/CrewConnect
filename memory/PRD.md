@@ -124,6 +124,11 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — Resend OTP + verify retry
+- lib/otp.js caches MSG91 access token per mobile (retry never re-submits OTP → fixes "otp already verified"); `resendOtp` uses window.retryOtp("11") (SMS). Backend verifyAccessToken retries 3x on timeout/network errors (root cause seen in logs: ConnectTimeout).
+- `ResendOtp.jsx` in chat OTP step + Login popup: enabled immediately after a failed verify, else after 30s.
+- Multi-req form guiding text bold orange. iteration_25 PASS. Not deployed.
+
 ## Change (2026-06) — Company multi-requirement form
 - Provider chat: sea_time, sea_time_priority, COC, US visa → mobile → RPSL → OTP → consent → company → email → `MultiRequirementForm` (rows: RankSelect, VesselTypeSelect, Joining Immediate/Custom date; Add Another / Remove; submit all). No rank/vessel pre-OTP, no review step.
 - `POST /api/provider/requirements/bulk` → one providers doc per row (template summary), all rows validated (400 on incomplete / bad date).

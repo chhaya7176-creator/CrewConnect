@@ -1,0 +1,25 @@
+{
+  "summary": "Tested Resend OTP, the OTP retry logic and the orange styling of the multi-requirement form. All scenarios pass. Backend: added a unit test file (test_msg91_verify_retry.py, 6 tests) that monkeypatches httpx.AsyncClient.post. Two ConnectTimeouts then success returns True after 3 calls. Three timeouts returns False after 3 calls. ConnectError then success returns True after 2 calls. An MSG91 error response is not retried (1 call). An identifier mismatch returns False, and an empty token returns False. The existing test_msg91_widget_otp.py (4 tests) also passes against the live backend, which is in msg91_widget mode. Total 10/10. Frontend used Playwright with route mocks and sent no real OTP. (1) Chat OTP step: chat-resend-otp-btn shows 'Resend OTP in 30s', disabled and grey, and counts down (28s after 2s). After a failed verify (400) it is enabled immediately as 'Resend OTP' in rgb(255,122,46) weight 700. The bot message ends with 'You can try again or tap Resend OTP.' Clicking it calls POST /api/auth/request-otp in test mode, the bot posts 'A new OTP has been sent...' and the countdown restarts at 29s. (2) Login popup: login-resend-otp-btn behaves the same way. It is enabled immediately after a failed verify, resend calls request-otp, the OTP input is cleared and the countdown restarts. (3) Widget mode was simulated by mocking /api/config and stubbing verify.msg91.com/otp-provider.js with initSendOTP, sendOtp, verifyOtp and retryOtp. With the first backend verify returning 400 and the second 200, window.verifyOtp was called only once and both backend calls sent access_token 'TOK_1'. This held in the chat (flow moved on to consent) and in Login (navigated to /dashboard). Resend in widget mode called window.retryOtp('11'). After resend, the next verify called the widget again and sent a fresh TOK_2, so the stored token is cleared on resend. (4) Multi-requirement form: Requirement 1/2 headers, Minimum sea time, Acceptable COC, US Visa requirement, Joining date, Duplicate, Remove, Add Another and the empty rank, vessel and COC placeholders all compute to rgb(255,122,46) with font-weight 700.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Chat OTP failure message", "issues": ["The text repeats itself: 'OTP verification failed. Please try again. You can try again or tap Resend OTP.' This is cosmetic."]},
+      {"screen": "Multi-requirement form", "issues": ["The 12px orange labels (e.g. 'Minimum sea time', 'US Visa requirement') sit on a translucent card over the busy ship photo and are a little hard to read in places. This is minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_msg91_verify_retry.py", "/app/backend/tests/test_msg91_widget_otp.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "otp.js: the stored access token is reused for every retry until a backend call succeeds or the user resends. If MSG91 rejects the token itself (expired or already used), every retry fails until the user taps Resend. This is acceptable because Resend is shown immediately, but you could clear the token when the backend reports a definitive MSG91 rejection rather than a timeout.",
+    "server.py _verify_msg91_access_token: the backend returns the same 400 'OTP verification failed' whether all 3 timeouts were exhausted or MSG91 rejected the token. You could return a 503 or 504 with a 'service busy, retry' message for timeouts so the UI can tell them apart.",
+    "ChatFlow (seen in both runs, outside this change's scope): the 'Noted — your company will be listed as a Non-RPSL company.' bubble appears before the 'Are you an RPSL-valid company?' question bubble."
+  ],
+  "updated_files": ["/app/backend/tests/test_msg91_verify_retry.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100% (all 5 scenarios)"},
+  "seed_data_creation": "None. Auth and provider endpoints were mocked in Playwright, so nothing was written to the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Widget-mode simulation: route **/verify.msg91.com/** to a JS stub that defines window.initSendOTP, which sets window.sendOtp, window.verifyOtp and window.retryOtp and counts calls in window.__calls. Also mock /api/config with otp_mode=msg91_widget, msg91_widget_id and msg91_token_auth. Test mode: otp_mode=test. Phone inputs: chat-phone-number and login-phone-number, with localStorage mc_country=IN. The live backend is in msg91_widget mode."
+}
