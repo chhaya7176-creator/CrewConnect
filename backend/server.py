@@ -260,12 +260,33 @@ class ProviderRequirement(BaseModel):
     company_name: str
     email: str
     availability: str
-    availability_priority: Optional[str] = "Preferred"
     summary: Optional[str] = ""
     vessel_name: Optional[str] = ""
     port: Optional[str] = ""
     rpsl_number: Optional[str] = ""
     is_rpsl: Optional[bool] = True
+
+
+class RequirementRow(BaseModel):
+    rank: str
+    vessel_type: str
+    availability: str  # "Immediate" or DD/MM/YYYY
+
+
+class ProviderBulkRequirements(BaseModel):
+    sea_time: str
+    sea_time_priority: Optional[str] = "Mandatory"
+    coc: List[str]
+    coc_priority: Optional[str] = "Mandatory"
+    us_visa: str
+    us_visa_priority: Optional[str] = "Preferred"
+    mobile: str
+    consent: bool
+    company_name: str
+    email: str
+    rpsl_number: Optional[str] = ""
+    is_rpsl: Optional[bool] = True
+    requirements: List[RequirementRow]
 
 
 class CrewNeedIn(BaseModel):
@@ -526,6 +547,21 @@ async def create_provider(req: ProviderRequirement, user=Depends(get_current_use
         "consent_version": DPDP_CONSENT_VERSION}})
     await notify_company_of_boosted_matches(doc)
     return doc
+
+
+@api_router.post("/provider/requirements/bulk")
+async def create_provider_bulk(body: ProviderBulkRequirements, user=Depends(get_current_user)):
+    """Company submits several requirements at once — each saved as its own requirement."""
+    rows = [r for r in body.requirements if r.rank and r.vessel_type and r.availability]
+    if not rows:
+        raise HTTPException(status_code=400, detail="Add at least one complete requirement")
+    common = body.model_dump(exclude={"requirements"})
+    created = []
+    for r in rows:
+        data = {**common, **r.model_dump()}
+        data["summary"] = build_template_summary("provider", data)
+        created.append(await create_provider(ProviderRequirement(**data), user))
+    return {"created": created, "count": len(created), "referral_code": created[0]["referral_code"]}
 
 
 @api_router.put("/seeker/profile/{profile_id}")
@@ -993,7 +1029,6 @@ def provider_card(p: dict, elig: bool) -> dict:
         "us_visa": p["us_visa"],
         "us_visa_priority": p.get("us_visa_priority", "Preferred"),
         "availability": p["availability"],
-        "availability_priority": p.get("availability_priority", "Preferred"),
         "summary": p.get("summary", ""),
         "vessel_name": p.get("vessel_name", ""),
         "port": p.get("port", ""),
@@ -2412,6 +2447,7 @@ async def seed_data():
             await db[coll].update_many({"vessel_type": old}, {"$set": {"vessel_type": new}})
         await db.saved_searches.update_many({"criteria.vessel_type": old}, {"$set": {"criteria.vessel_type": new}})
     logger.info("Legacy vessel type migration ensured")
+    await db.providers.update_many({"availability_priority": {"$exists": True}}, {"$unset": {"availability_priority": ""}})
 
 
 app.include_router(api_router)

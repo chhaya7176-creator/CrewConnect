@@ -95,7 +95,6 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
           us_visa: form.us_visa, us_visa_priority: form.us_visa_priority || "Preferred",
           mobile: form.mobile, consent: true, company_name: form.company_name,
           email: form.email, availability: form.availability,
-          availability_priority: form.availability_priority || "Preferred",
           summary: summary || form.summary || "",
           vessel_name: form.vessel_name || "",
           port: form.port || "",

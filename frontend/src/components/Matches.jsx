@@ -474,7 +474,7 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
                 <Field label="Min. sea time" value={p.sea_time} tag={p.sea_time_priority} />
                 <Field label="COC" value={Array.isArray(p.coc) ? p.coc.join(", ") : p.coc} />
                 <Field label="US Visa" value={p.us_visa} />
-                <Field label="Joining" value={p.availability} tag={p.availability_priority} />
+                <Field label="Joining" value={p.availability} />
               </div>
               {eligible ? (
                 <Button

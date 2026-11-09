@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from "@/lib/otp";
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
+import { MultiRequirementForm } from "@/components/MultiRequirementForm";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -46,8 +47,6 @@ const buildSeekerSteps = (cfg) => [
 ];
 
 const buildProviderSteps = (cfg) => [
-  { key: "rank", bot: "Which rank are you hiring for?", type: "dropdown", options: cfg.ranks },
-  { key: "vessel_type", bot: "Which vessel type is this for?", type: "dropdown", options: cfg.vessel_types },
   { key: "sea_time", bot: "Minimum sea time experience required?", type: "quick", options: cfg.sea_time },
   { key: "sea_time_priority", bot: "Is this experience duration Mandatory or Preferred?", type: "quick", options: ["Mandatory", "Preferred"] },
   { key: "coc", bot: "Which COC issuing countries/authorities are acceptable? Select all that apply — crew holding any of the following will be matched.", type: "multiselect", options: cfg.coc_provider },
@@ -59,9 +58,7 @@ const buildProviderSteps = (cfg) => [
   { key: "consent", bot: "We'll use your company &amp; requirement details <b>only</b> to match you with relevant seafarers and notify them. You can withdraw consent and request deletion anytime (see Privacy Policy). Do you consent?", type: "quick", options: ["Yes", "No"] },
   { key: "company_name", bot: "What is your company name?", type: "text", placeholder: "Company name" },
   { key: "email", bot: "Company email for candidate notifications?", type: "text", placeholder: "crewing@company.com" },
-  { key: "availability", bot: "Required joining timeline?", type: "quick", options: ["Immediate", "Custom date"] },
-  { key: "availability_priority", bot: "Is this readiness / availability Mandatory or Preferred?", type: "quick", options: ["Mandatory", "Preferred"] },
-  { key: "review", bot: "Here is your AI-generated requirement summary. Review, edit and submit.", type: "review" },
+  { key: "requirements", bot: "Now add your requirements — one row per position. Tap <b>Add Another</b> for more, then submit them all together.", type: "multireq" },
 ];
 
 export const ChatFlow = () => {
@@ -195,8 +192,8 @@ export const ChatFlow = () => {
 
   const [editReturn, setEditReturn] = useState(null);
 
-  const CHIP_KEYS = ["rank", "vessel_type", "sea_time", "sea_time_priority", "coc", "coc_priority", "us_visa", "us_visa_priority", "availability", "availability_priority", "name", "vessel_name", "port", "other_visa"];
-  const chipLabel = (k) => ({ rank: "Rank", vessel_type: "Vessel type", sea_time: "Sea time", sea_time_priority: "Sea-time priority", coc: "COC", coc_priority: "COC priority", us_visa: "US visa", us_visa_priority: "US-visa priority", availability: "Availability", availability_priority: "Availability priority", name: "Name", company_name: "Company", vessel_name: "Vessel name", port: "Port", other_visa: "Other visa", rpsl_number: "RPSL number" }[k] || k);
+  const CHIP_KEYS = ["rank", "vessel_type", "sea_time", "sea_time_priority", "coc", "coc_priority", "us_visa", "us_visa_priority", "availability", "name", "vessel_name", "port", "other_visa"];
+  const chipLabel = (k) => ({ rank: "Rank", vessel_type: "Vessel type", sea_time: "Sea time", sea_time_priority: "Sea-time priority", coc: "COC", coc_priority: "COC priority", us_visa: "US visa", us_visa_priority: "US-visa priority", availability: "Availability", name: "Name", company_name: "Company", vessel_name: "Vessel name", port: "Port", other_visa: "Other visa", rpsl_number: "RPSL number" }[k] || k);
   const editField = (key) => {
     const j = flow.findIndex((f) => f.key === key);
     if (j < 0) return;
@@ -388,6 +385,24 @@ export const ChatFlow = () => {
     advance(flow, idx);
   };
 
+  const submitRequirements = async (rows) => {
+    const payload = { ...form, consent: true, coc: multi.length ? multi : (Array.isArray(form.coc) ? form.coc : [form.coc]), requirements: rows };
+    try {
+      const res = await api.post("/provider/requirements/bulk", payload);
+      const n = res.data.count;
+      addUser(`Submitted ${n} requirement${n === 1 ? "" : "s"} ✓`);
+      if (returningRef.current) {
+        toast.success(`${n} requirement${n === 1 ? " was" : "s were"} submitted successfully`);
+        navigate("/dashboard");
+        return;
+      }
+      setDone({ link: `${window.location.origin}/?ref=${res.data.referral_code}`, referral: res.data.referral_code });
+      setTimeout(() => addBot(`✅ ${n} requirement${n === 1 ? " has" : "s have"} been submitted successfully and will be shared with relevant seafarers!`), 400);
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Submission failed");
+    }
+  };
+
   const submitProfile = async () => {
     const payload = { ...form, summary, consent: true };
     if (role === "provider") payload.coc = multi.length ? multi : (Array.isArray(form.coc) ? form.coc : [form.coc]);
@@ -433,6 +448,10 @@ export const ChatFlow = () => {
     if (!role) return null;
 
     if (!step) return null;
+
+    if (step.type === "multireq") {
+      return <MultiRequirementForm cfg={cfg} onSubmit={submitRequirements} />;
+    }
 
     if (step.type === "upload") {
       return (
