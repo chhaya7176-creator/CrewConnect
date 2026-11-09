@@ -770,15 +770,21 @@ async def _verify_msg91_access_token(mobile: str, token: Optional[str]) -> bool:
     if not token:
         return False
     logger.info(f"Calling MSG91 POST {MSG91_VERIFY_TOKEN_URL} mobile={_msg91_mobile(mobile)}")
-    try:
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.post(MSG91_VERIFY_TOKEN_URL, json={"authkey": MSG91_AUTH_KEY, "access-token": token},
-                             headers={"accept": "application/json"})
-        logger.info(f"MSG91 Response: {r.status_code} {r.text[:300]}")
-        data = r.json() if r.content else {}
-    except Exception as e:
-        logger.error(f"MSG91 Error: {e!r}")
-        return False
+    data = {}
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=10)) as c:
+                r = await c.post(MSG91_VERIFY_TOKEN_URL, json={"authkey": MSG91_AUTH_KEY, "access-token": token},
+                                 headers={"accept": "application/json"})
+            logger.info(f"MSG91 Response: {r.status_code} {r.text[:300]}")
+            data = r.json() if r.content else {}
+            break
+        except (httpx.TimeoutException, httpx.NetworkError) as e:
+            logger.error(f"MSG91 Error (attempt {attempt + 1}/3): {e!r}")
+            await asyncio.sleep(1)
+        except Exception as e:
+            logger.error(f"MSG91 Error: {e!r}")
+            return False
     if data.get("type") != "success":
         return False
     verified = "".join(ch for ch in str(data.get("message", "")) if ch.isdigit())

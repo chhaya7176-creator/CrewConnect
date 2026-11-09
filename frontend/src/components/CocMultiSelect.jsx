@@ -4,7 +4,7 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@
 import { ChevronDown, Check } from "lucide-react";
 
 // Searchable multi-select for acceptable COC countries/authorities.
-export const CocMultiSelect = ({ value = [], onChange, options, testId }) => {
+export const CocMultiSelect = ({ value = [], onChange, options, testId, placeholderClass = "text-[#8A8F9E]" }) => {
   const [open, setOpen] = useState(false);
   const toggle = (o) => {
     if (o === "Any") return onChange(value.includes("Any") ? [] : ["Any"]);
@@ -20,7 +20,7 @@ export const CocMultiSelect = ({ value = [], onChange, options, testId }) => {
           className="flex h-10 w-full items-center justify-between rounded-md border border-white/10 bg-black/30 px-3 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
           data-testid={testId}
         >
-          <span className={`truncate ${value.length ? "text-[#F3F4F6]" : "text-[#8A8F9E]"}`}>{label}</span>
+          <span className={`truncate ${value.length ? "text-[#F3F4F6]" : placeholderClass}`}>{label}</span>
           <ChevronDown className="w-4 h-4 opacity-60 shrink-0" />
         </button>
       </PopoverTrigger>

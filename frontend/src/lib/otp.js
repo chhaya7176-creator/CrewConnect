@@ -66,6 +66,9 @@ export async function requestOtp(mobile) {
   return { message: "OTP sent" };
 }
 
+// MSG91 access token kept per mobile so a retry after a server hiccup never re-submits the OTP to MSG91.
+const verifiedTokens = {};
+
 // Returns the /auth/verify-otp response data ({ token, user })
 export async function verifyOtp(mobile, otp, extra = {}) {
   const cfg = await getCfg();
@@ -73,11 +76,28 @@ export async function verifyOtp(mobile, otp, extra = {}) {
     const r = await api.post("/auth/verify-otp", { mobile, otp, ...extra });
     return r.data;
   }
-  await loadWidget(cfg.msg91_widget_id, cfg.msg91_token_auth);
-  const data = await new Promise((resolve, reject) =>
-    window.verifyOtp(otp, resolve, (e) => reject(new Error(errMsg(e, "Invalid OTP")))));
-  const r = await api.post("/auth/verify-otp", { mobile, access_token: data?.message, ...extra });
+  const id = msg91Identifier(mobile);
+  if (!verifiedTokens[id]) {
+    await loadWidget(cfg.msg91_widget_id, cfg.msg91_token_auth);
+    const data = await new Promise((resolve, reject) =>
+      window.verifyOtp(otp, resolve, (e) => reject(new Error(errMsg(e, "Invalid OTP")))));
+    verifiedTokens[id] = data?.message;
+  }
+  const r = await api.post("/auth/verify-otp", { mobile, access_token: verifiedTokens[id], ...extra });
+  delete verifiedTokens[id];
   return r.data;
+}
+
+// Sends a fresh OTP by SMS to the same number.
+export async function resendOtp(mobile) {
+  const cfg = await getCfg();
+  delete verifiedTokens[msg91Identifier(mobile)];
+  if (cfg.otp_mode !== "msg91_widget") return requestOtp(mobile);
+  await loadWidget(cfg.msg91_widget_id, cfg.msg91_token_auth);
+  if (typeof window.retryOtp !== "function") return requestOtp(mobile);
+  await new Promise((resolve, reject) =>
+    window.retryOtp("11", resolve, (e) => reject(new Error(errMsg(e, "Could not resend OTP")))));
+  return { message: "A new OTP has been sent by SMS" };
 }
 
 export const otpError = (e, fallback) => e?.response?.data?.detail || e?.message || fallback;

@@ -11,6 +11,7 @@ import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from 
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { MultiRequirementForm } from "@/components/MultiRequirementForm";
+import { ResendOtp } from "@/components/ResendOtp";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -61,6 +62,7 @@ export const ChatFlow = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const returningRef = useRef(false);
+  const [otpFailed, setOtpFailed] = useState(false);
   const [cfg, setCfg] = useState(null);
   const [role, setRole] = useState(null);
   const [flow, setFlow] = useState([]);
@@ -357,9 +359,11 @@ export const ChatFlow = () => {
         login(data.token, data.user);
         returningRef.current = !!data.has_profile;
         toast.success(data.has_profile ? "Welcome back! Let's finish your submission" : "Mobile verified");
+        setOtpFailed(false);
         advance(flow, idx);
       } catch (e) {
-        addBot("⚠️ " + otpError(e, "Invalid OTP, try again."));
+        setOtpFailed(true);
+        addBot("⚠️ " + otpError(e, "Invalid OTP, try again.") + " You can try again or tap Resend OTP.");
       }
       return;
     }
@@ -610,6 +614,7 @@ export const ChatFlow = () => {
       );
     }
     return (
+      <div>
       <div className="flex gap-2">
         <Input
           className="bg-black/30 border-white/10 focus:ring-2 focus:ring-[#FF5A00] font-data"
@@ -644,6 +649,12 @@ export const ChatFlow = () => {
         >
           <Send className="w-4 h-4" />
         </Button>
+      </div>
+      {isOtp && form.mobile && (
+        <div className="mt-2">
+          <ResendOtp mobile={form.mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); addBot("📲 A new OTP has been sent. Please type the 6-digit code here."); }} testId="chat-resend-otp-btn" />
+        </div>
+      )}
       </div>
     );
   };

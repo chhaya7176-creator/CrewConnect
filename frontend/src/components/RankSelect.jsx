@@ -4,7 +4,7 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@
 import { ChevronDown, Check } from "lucide-react";
 
 // Type-to-filter rank picker.
-export const RankSelect = ({ value, onChange, options, testId, placeholder = "Select rank", optPrefix }) => {
+export const RankSelect = ({ value, onChange, options, testId, placeholder = "Select rank", optPrefix, placeholderClass = "text-[#8A8F9E]" }) => {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -14,7 +14,7 @@ export const RankSelect = ({ value, onChange, options, testId, placeholder = "Se
           className="flex h-10 w-full items-center justify-between rounded-md border border-white/10 bg-black/30 px-3 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
           data-testid={testId}
         >
-          <span className={value ? "text-[#F3F4F6]" : "text-[#8A8F9E]"}>{value || placeholder}</span>
+          <span className={value ? "text-[#F3F4F6]" : placeholderClass}>{value || placeholder}</span>
           <ChevronDown className="w-4 h-4 opacity-60" />
         </button>
       </PopoverTrigger>

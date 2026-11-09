@@ -11,6 +11,7 @@ import { PhoneField } from "@/components/PhoneField";
 import { getRef } from "@/lib/referral";
 import { ShieldCheck } from "lucide-react";
 
+import { ResendOtp } from "@/components/ResendOtp";
 export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
+  const [otpFailed, setOtpFailed] = useState(false);
 
   const sendOtp = async () => {
     setLoading(true);
@@ -45,6 +47,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
       onSuccess?.();
       navigate("/dashboard");
     } catch (e) {
+      setOtpFailed(true);
       toast.error(otpError(e, "Invalid OTP"));
     } finally {
       setLoading(false);
@@ -106,6 +109,9 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
             >
               {loading ? "Verifying..." : "Verify & Login"}
             </Button>
+            <div className="text-center">
+              <ResendOtp mobile={mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); setOtp(""); }} testId="login-resend-otp-btn" />
+            </div>
           </div>
         )}
       </DialogContent>

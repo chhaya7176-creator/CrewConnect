@@ -6,6 +6,7 @@ import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { CocMultiSelect } from "@/components/CocMultiSelect";
 
 const uidRow = () => Math.random().toString(36).slice(2);
+const GUIDE = "text-[#FF7A2E] font-bold";
 const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], us_visa: "", joining: "Immediate", date: "" });
 const toDMY = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && r.us_visa && (r.joining === "Immediate" || r.date);
@@ -79,34 +80,34 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
         {rows.map((r, i) => (
           <div key={r.id} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2" data-testid={`req-row-${i}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#FF7A2E]">Requirement {i + 1}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#FF7A2E]">Requirement {i + 1}</span>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => duplicate(r.id)} className="text-[#8A8F9E] hover:text-white flex items-center gap-1 text-xs" data-testid={`req-${i}-duplicate-btn`}>
+                <button type="button" onClick={() => duplicate(r.id)} className="text-[#FF7A2E] font-bold hover:text-white flex items-center gap-1 text-xs" data-testid={`req-${i}-duplicate-btn`}>
                   <Copy className="w-3.5 h-3.5" /> Duplicate
                 </button>
                 {rows.length > 1 && (
-                  <button type="button" onClick={() => remove(r.id)} className="text-[#8A8F9E] hover:text-[#FF3B30] flex items-center gap-1 text-xs" data-testid={`req-${i}-remove-btn`}>
+                  <button type="button" onClick={() => remove(r.id)} className="text-[#FF7A2E] font-bold hover:text-[#FF3B30] flex items-center gap-1 text-xs" data-testid={`req-${i}-remove-btn`}>
                     <Trash2 className="w-3.5 h-3.5" /> Remove
                   </button>
                 )}
               </div>
             </div>
-            <RankSelect value={r.rank} onChange={(v) => update(r.id, { rank: v })} options={cfg?.ranks} testId={`req-${i}-rank`} />
-            <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} />
-            <div className="text-xs text-[#8A8F9E]">Minimum sea time</div>
+            <RankSelect value={r.rank} onChange={(v) => update(r.id, { rank: v })} options={cfg?.ranks} testId={`req-${i}-rank`} placeholder="Select rank (type to search)" placeholderClass={GUIDE} />
+            <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} triggerClass="data-[placeholder]:text-[#FF7A2E] data-[placeholder]:font-bold" />
+            <div className="text-xs font-bold text-[#FF7A2E]">Minimum sea time</div>
             <Pills options={cfg?.sea_time || []} value={r.sea_time} onPick={(v) => update(r.id, { sea_time: v })} testPrefix={`req-${i}-seatime`} />
             <Pills options={["Mandatory", "Preferred"]} value={r.sea_time_priority} onPick={(v) => update(r.id, { sea_time_priority: v })} testPrefix={`req-${i}-seatime-priority`} />
-            <div className="text-xs text-[#8A8F9E]">Acceptable COC</div>
-            <CocMultiSelect value={r.coc} onChange={(v) => update(r.id, { coc: v })} options={cfg?.coc_provider} testId={`req-${i}-coc`} />
-            <div className="text-xs text-[#8A8F9E]">US Visa requirement</div>
+            <div className="text-xs font-bold text-[#FF7A2E]">Acceptable COC</div>
+            <CocMultiSelect value={r.coc} onChange={(v) => update(r.id, { coc: v })} options={cfg?.coc_provider} testId={`req-${i}-coc`} placeholderClass={GUIDE} />
+            <div className="text-xs font-bold text-[#FF7A2E]">US Visa requirement</div>
             <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
-            <div className="text-xs text-[#8A8F9E]">Joining date</div>
+            <div className="text-xs font-bold text-[#FF7A2E]">Joining date</div>
             <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
           </div>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="rounded-full border-white/15 bg-transparent hover:bg-white/5 gap-2" onClick={() => setRows((rs) => [...rs, newRow()])} data-testid="req-add-another-btn">
+        <Button type="button" variant="outline" className="rounded-full border-[#FF7A2E]/60 bg-transparent hover:bg-white/5 gap-2 text-[#FF7A2E] font-bold" onClick={() => setRows((rs) => [...rs, newRow()])} data-testid="req-add-another-btn">
           <Plus className="w-4 h-4" /> Add Another
         </Button>
         <Button type="button" className="flex-1 rounded-full bg-[#FF5A00] hover:bg-[#E04F00] gap-2" disabled={!ready || busy} onClick={submit} data-testid="req-submit-all-btn">
