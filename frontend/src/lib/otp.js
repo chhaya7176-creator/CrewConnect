@@ -88,15 +88,15 @@ export async function verifyOtp(mobile, otp, extra = {}) {
   return r.data;
 }
 
-// Sends a fresh OTP by SMS to the same number.
+// Sends a brand-new OTP via the MSG91 widget (fresh request, not a retry of the old one).
 export async function resendOtp(mobile) {
   const cfg = await getCfg();
   delete verifiedTokens[msg91Identifier(mobile)];
   if (cfg.otp_mode !== "msg91_widget") return requestOtp(mobile);
   await loadWidget(cfg.msg91_widget_id, cfg.msg91_token_auth);
-  if (typeof window.retryOtp !== "function") return requestOtp(mobile);
-  await new Promise((resolve, reject) =>
-    window.retryOtp("11", resolve, (e) => reject(new Error(errMsg(e, "Could not resend OTP")))));
+  const res = await new Promise((resolve, reject) =>
+    window.sendOtp(msg91Identifier(mobile), resolve, (e) => reject(new Error(errMsg(e, "Could not resend OTP")))));
+  if (res && res.type && res.type !== "success") throw new Error(errMsg(res, "Could not resend OTP"));
   return { message: "A new OTP has been sent by SMS" };
 }
 

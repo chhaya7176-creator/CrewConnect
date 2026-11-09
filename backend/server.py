@@ -131,8 +131,8 @@ logger = logging.getLogger(__name__)
 
 # ---------------- Config / Dropdown data ----------------
 RANKS = [
-    "Master (Captain)", "Chief Engineer", "Chief Officer", "Second Engineer", "Second Officer",
-    "Third Engineer", "Third Officer", "Fourth Engineer", "Electro-Technical Officer (ETO)", "Bosun",
+    "Master (Captain)", "Chief Engineer", "First Engineer", "Chief Officer", "Second Engineer", "Second Officer",
+    "Third Engineer", "Third Officer", "Fourth Engineer", "Electro-Technical Officer (ETO)", "Assistant Electrical Engineer", "Bosun",
     "Pumpman", "Fitter", "Motorman / Oiler", "Able Seaman (AB)", "Chief Cook",
     "Ordinary Seaman (OS)", "Wiper", "Steward / Messman", "Deck Cadet", "Engine Cadet",
     "Additional Officer", "Additional Fourth Engineer", "AEO", "Adnl. Master", "Adnl. CE",
