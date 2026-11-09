@@ -126,7 +126,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 
 ## Change (2026-06) — Returning users skip onboarding
 - /auth/verify-otp returns `has_profile` (any seekers/providers doc for user); role not overwritten if profile exists. ChatFlow + LoginDialog navigate to /dashboard when has_profile. iteration_19 PASS. Not deployed.
-- Known (pre-existing, not fixed): chat shows user's mobile bubble above the bot's mobile prompt.
+- ChatFlow (2026-06 update): returning users are NOT redirected at OTP; flow continues, submission saved, then /dashboard + toast "Your requirement/profile was submitted successfully". LoginDialog still redirects immediately. iteration_20 PASS. user's mobile bubble above the bot's mobile prompt.
 
 ## Change (2026-06) — Legacy rank mapping + rank search
 - LEGACY_RANK_MAP startup migration: Captain / Master→Master (Captain), Electrical Officer (ETO)→Electro-Technical Officer (ETO), Oiler→Motorman / Oiler across seekers, providers, crew_needs.ranks, crew_need_alerts, parsed_cvs ranks. Seed data updated.

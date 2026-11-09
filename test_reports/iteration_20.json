@@ -1,0 +1,17 @@
+{
+  "summary": "Frontend-only test of the ChatFlow change for returning users after OTP. In Playwright I intercepted GET /api/config (set otp_mode=test), POST /api/auth/request-otp and POST /api/auth/verify-otp (it returned a real JWT signed with JWT_SECRET for 3 TEST_ users I inserted into the DB). The submit endpoints were not mocked and hit the real backend. Results: (1) Provider, returning user (has_profile=true): no redirect after OTP; the toast says \"Welcome back! Let's finish your submission\"; the chat continues through consent, company_name, email, availability, availability_priority and review; clicking Submit sends POST /api/provider/requirement (200), then the app goes to /dashboard with the toast 'Your requirement was submitted successfully'; the dashboard shows TEST_ReturningCo with 1 requirement. (2) Seeker, returning user: no redirect after OTP; CV step skipped; Submit sends POST /api/seeker/profile (200), then /dashboard with the toast 'Your profile was submitted successfully'; the dashboard shows the TEST seeker with 1 profile. (3) Provider, new user (has_profile=false): 'Mobile verified' toast; after Submit the user stays on /, the success message and chat-done-panel are shown, and goto-dashboard-btn opens /dashboard. (4) LoginDialog, returning user: still goes straight to /dashboard after OTP. The saved docs were checked in MongoDB (providers/seekers with the right user_id, rank, company/name and email), then all TEST users and docs were deleted by id. 4/4 flows passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/chatflow_returning_setup.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "submitProfile: for returning users it calls navigate('/dashboard') right after a successful POST and returns. The 'Submit ✓' user bubble and the referral link are skipped, which is fine because the page changes. On a failed POST it shows an error toast and stays on the review step, which is correct.",
+    "returningRef is never reset. If a user restarts the flow without reloading the page, the old value could carry over. This is not reachable in the current UI because the role boxes are hidden once a role is chosen."
+  ],
+  "updated_files": ["/app/backend/tests/chatflow_returning_setup.py"],
+  "success_rate": {"backend": "N/A (skipped as requested)", "frontend": "100% (4/4)"},
+  "seed_data_creation": "Created 3 TEST_ users (+917000011101/02/03) plus 2 provider docs and 1 seeker doc through the UI. All were deleted by id afterwards; checked that 0 remain. No crew_need_alerts were created. No existing data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helper: cd /app/backend && python tests/chatflow_returning_setup.py setup|check|cleanup (writes TEST users and tokens to /tmp/chatflow_test_users.json). The live /api/config has otp_mode=msg91_widget, so intercept it with Playwright and set otp_mode='test'. Set localStorage mc_country=IN before filling chat-phone-number with 10 digits. For the provider flow, choose is_rpsl 'No' to skip RPSL verification."
+}
