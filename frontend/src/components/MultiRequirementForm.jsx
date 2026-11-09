@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Send, Copy, Pencil } from "lucide-react";
 import { RankSelect } from "@/components/RankSelect";
@@ -10,6 +11,11 @@ const GUIDE = "text-[#FF7A2E] font-bold";
 const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], us_visa: "", joining: "Immediate", date: "" });
 const toDMY = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && r.us_visa && (r.joining === "Immediate" || r.date);
+const rowMissing = (r) => [
+  !r.rank && "Rank", !r.vessel_type && "Vessel type", !r.sea_time && "Minimum sea time",
+  !r.coc.length && "Acceptable COC", !r.us_visa && "US Visa requirement",
+  r.joining !== "Immediate" && !r.date && "Joining date",
+].filter(Boolean);
 const rowSummary = (r) => [
   r.rank, r.vessel_type, `${r.sea_time} (${r.sea_time_priority})`, `COC: ${r.coc.join(", ")}`,
   `US visa: ${r.us_visa}`, `Joining: ${r.joining === "Immediate" ? "Immediate" : toDMY(r.date)}`,
@@ -60,6 +66,7 @@ const JoiningPicker = ({ row, onChange, i }) => (
 export const MultiRequirementForm = ({ cfg, onSubmit }) => {
   const [rows, setRows] = useState([newRow()]);
   const [busy, setBusy] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
   const update = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const remove = (id) => setRows((rs) => rs.filter((r) => r.id !== id));
   const foldDone = (rs) => rs.map((r) => (rowDone(r) ? { ...r, collapsed: true } : r));
@@ -70,9 +77,14 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
     return [...folded.slice(0, i + 1), copy, ...folded.slice(i + 1)];
   });
   const addAnother = () => setRows((rs) => [...foldDone(rs), newRow()]);
-  const ready = rows.length > 0 && rows.every(rowDone);
 
   const submit = async () => {
+    const bad = rows.map((r, i) => ({ i, m: rowMissing(r) })).filter((x) => x.m.length);
+    if (bad.length) {
+      setShowErrors(true);
+      toast.error(bad.map((b) => `Requirement ${b.i + 1}: please fill ${b.m.join(", ")}`).join(" • "));
+      return;
+    }
     setBusy(true);
     await onSubmit(rows.map((r) => ({
       rank: r.rank, vessel_type: r.vessel_type, sea_time: r.sea_time, sea_time_priority: r.sea_time_priority, coc: r.coc, us_visa: r.us_visa,
@@ -119,6 +131,9 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
             <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
             <div className="text-xs font-bold text-[#FF7A2E]">Joining date</div>
             <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
+            {showErrors && rowMissing(r).length > 0 && (
+              <p className="text-xs font-bold text-[#FF3B30]" data-testid={`req-${i}-missing`}>Missing: {rowMissing(r).join(", ")}</p>
+            )}
             </>
             )}
           </div>
@@ -128,7 +143,7 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
         <Button type="button" variant="outline" className="rounded-full border-[#FF7A2E]/60 bg-transparent hover:bg-white/5 gap-2 text-[#FF7A2E] font-bold" onClick={addAnother} data-testid="req-add-another-btn">
           <Plus className="w-4 h-4" /> Add Another
         </Button>
-        <Button type="button" className="flex-1 rounded-full bg-[#FF5A00] hover:bg-[#E04F00] gap-2" disabled={!ready || busy} onClick={submit} data-testid="req-submit-all-btn">
+        <Button type="button" className="flex-1 rounded-full bg-[#FF5A00] hover:bg-[#E04F00] gap-2" disabled={busy} onClick={submit} data-testid="req-submit-all-btn">
           <Send className="w-4 h-4" /> {busy ? "Submitting..." : `Submit ${rows.length} requirement${rows.length === 1 ? "" : "s"}`}
         </Button>
       </div>

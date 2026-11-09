@@ -131,6 +131,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Resend OTP + verify retry
 - lib/otp.js caches MSG91 access token per mobile (retry never re-submits OTP → fixes "otp already verified"); `resendOtp` uses window.retryOtp("11") (SMS). Backend verifyAccessToken retries 3x on timeout/network errors (root cause seen in logs: ConnectTimeout).
 - `ResendOtp.jsx` in chat OTP step + Login popup: enabled immediately after a failed verify, else after 30s.
+- Submit always tappable: if a row is incomplete, toast lists missing fields per requirement + red "Missing: …" line under the row (user's live screenshot had COC empty). Not tested (user asked no testing agent). Not deployed.
 - Finished rows fold into a one-line summary on Add Another / Duplicate (Edit / Duplicate / Remove kept). iteration_26 PASS.
 - Multi-req form guiding text bold orange. iteration_25 PASS. Not deployed.
 
