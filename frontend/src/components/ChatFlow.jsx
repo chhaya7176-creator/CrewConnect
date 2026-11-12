@@ -499,7 +499,7 @@ export const ChatFlow = () => {
     }
 
     if (step.type === "dropdown" && step.key === "rank") {
-      return <RankSelect value="" onChange={(v) => handleValue(v)} options={step.options} testId="chat-dropdown" placeholder="Type or select your rank" optPrefix="opt-" />;
+      return <RankSelect value="" onChange={(v) => handleValue(v)} options={step.options} testId="chat-dropdown" placeholder="Type or select your rank" optPrefix="opt-" confirmCustom />;
     }
 
     if (step.type === "dropdown" && step.key === "vessel_type") {
