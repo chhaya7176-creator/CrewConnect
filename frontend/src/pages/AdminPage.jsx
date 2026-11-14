@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { LoginDialog } from "@/components/LoginDialog";
 import { CVEditor } from "@/components/CVEditor";
+import { CrewAvailability } from "@/components/CrewAvailability";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -105,7 +106,14 @@ export default function AdminPage() {
         </div>
 
         {!selected && (
-          <div className="flex gap-2 mb-6">
+          <div className="flex flex-wrap gap-2 mb-6">
+            <button
+              onClick={() => setView("availability")}
+              className={`px-4 py-2 rounded-full text-sm border transition-colors ${view === "availability" ? "bg-[#0066FF] border-[#0066FF] text-white" : "border-white/10 text-[#8A8F9E] hover:text-white"}`}
+              data-testid="admin-view-availability"
+            >
+              Crew Availability
+            </button>
             <button
               onClick={() => setView("cvs")}
               className={`px-4 py-2 rounded-full text-sm border transition-colors ${view === "cvs" ? "bg-[#FF5A00] border-[#FF5A00] text-white" : "border-white/10 text-[#8A8F9E] hover:text-white"}`}
@@ -195,6 +203,8 @@ export default function AdminPage() {
                 )}
               </div>
             )}
+
+            {view === "availability" && <CrewAvailability />}
 
             {view === "deletion" && (
               <div data-testid="admin-deletion-list">

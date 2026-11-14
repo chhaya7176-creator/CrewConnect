@@ -2467,6 +2467,8 @@ async def seed_data():
 
 
 app.include_router(api_router)
+from availability import router as availability_router  # noqa: E402
+app.include_router(availability_router)
 
 app.add_middleware(
     CORSMiddleware,

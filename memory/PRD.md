@@ -215,3 +215,12 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Requirement form: Acceptable COC defaults to ["Any"] on new rows
 - OTP_TEST_MODE (123456) now forced off when APP_ENV=production (server.py)
 - RPSL chat input auto-uppercases and inserts hyphen after 3rd char (ChatFlow.jsx)
+
+## 2026-11 Crew Availability Check (MVP built, WhatsApp SIMULATED until MSG91 WhatsApp configured)
+- backend/availability.py: 30-day cycle from seeker created_at (existing crew wait for next mark), queue `avail_queue`
+  (1 send / 3 min global gate, retry +10 min, max 3 retries), cron `.emergent/crons.yml` every 15 min -> /api/cron/availability
+  (runner lease ~14 min sends up to 5), admin manual trigger kicks runner.
+- Public /availability?token= page (no login): On Board/At Home + Immediately/Custom Date; updates seeker.availability + user current_status.
+- Token 30-day expiry, renewed when queued. Personal poster /api/availability/poster/{token}.jpg overlays seafarer QR on poster.
+- Admin "Crew Availability" tab: table, status/rank filters, select + send request, poster upload (object storage).
+- Env needed for live sends: MSG91_WA_NUMBER, MSG91_WA_TEMPLATE, MSG91_WA_TEMPLATE_LANG (opt), PUBLIC_APP_URL (opt), WEBHOOK_CRON_SECRET.

@@ -1,1 +1,8 @@
-crons: []
+crons:
+  - name: crew-availability
+    description: "Queues 30-day crew availability WhatsApp checks and sends them 1 every 3 minutes"
+    cron: "*/15 * * * *"
+    endpoint: "{{BASE_URL}}/api/cron/availability"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    method: POST
+    enabled: true
