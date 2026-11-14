@@ -33,10 +33,10 @@ const PosterManager = ({ poster, onUploaded }) => {
   return (
     <div className="rounded-xl border border-white/10 bg-[#0A0B12] p-4 flex flex-col sm:flex-row gap-4" data-testid="availability-poster-manager">
       <div className="w-32 shrink-0 rounded-lg overflow-hidden border border-white/10 bg-black/40 aspect-[909/2000] flex items-center justify-center">
-        {url ? <img src={url} alt="WhatsApp poster" className="w-full h-full object-contain" data-testid="availability-poster-preview" /> : <ImageIcon className="w-6 h-6 text-[#8A8F9E]" />}
+        {url ? <img src={url} alt="Availability poster" className="w-full h-full object-contain" data-testid="availability-poster-preview" /> : <ImageIcon className="w-6 h-6 text-[#8A8F9E]" />}
       </div>
       <div className="flex-1 text-sm">
-        <div className="font-semibold text-white mb-1">WhatsApp poster</div>
+        <div className="font-semibold text-white mb-1">SMS &amp; email poster</div>
         <p className="text-xs text-[#8A8F9E] mb-3">
           {poster?.custom ? `Custom poster "${poster.filename}" uploaded ${fmt(poster.uploaded_at)}.` : "Using the default “On ship or on sofa?” poster."}
           {" "}Each seafarer's own QR code is printed in the QR box (keep the QR box in the same place on new versions).
@@ -81,7 +81,7 @@ export const CrewAvailability = () => {
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <h3 className="font-heading font-bold text-lg">Crew Availability ({rows.length})</h3>
         {data?.mode === "simulated" && (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/30" data-testid="availability-mode-badge">WhatsApp SIMULATED — add MSG91 WhatsApp details to send</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/30" data-testid="availability-mode-badge">SMS &amp; email SIMULATED — add MSG91 SMS and email details to send</span>
         )}
         {data?.pending > 0 && <span className="text-[11px] text-[#8A8F9E]" data-testid="availability-pending-count">· {data.pending} in queue</span>}
       </div>

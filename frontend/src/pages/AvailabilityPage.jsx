@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Anchor, Ship, Sofa, Zap, CalendarDays, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
-import { api } from "@/lib/api";
+import { api, API } from "@/lib/api";
 
 const Choice = ({ active, onClick, icon: Icon, label, testId }) => (
   <button
@@ -78,6 +78,12 @@ export default function AvailabilityPage() {
 
   return (
     <Shell>
+      <img
+        src={`${API}/availability/poster/${encodeURIComponent(token)}.jpg`}
+        alt="Are you on ship, or on sofa?"
+        className="w-full rounded-2xl border border-white/10 mb-6"
+        data-testid="availability-poster"
+      />
       <p className="text-xs uppercase tracking-widest text-[#FF7A2E] font-data mb-1">Crew Availability Check</p>
       <h1 className="font-heading font-extrabold text-3xl mb-1" data-testid="availability-name">Hi {info.name || info.first_name}</h1>
       <p className="text-[#8A8F9E] text-sm mb-7">{info.rank ? `${info.rank} · ` : ""}On ship or on sofa? Tell us in 1 click.</p>

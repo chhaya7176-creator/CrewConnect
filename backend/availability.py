@@ -1,4 +1,4 @@
-"""Crew Availability Check: 30-day WhatsApp check-ins sent through a slow (1 per 3 min) queue."""
+"""Crew Availability Check: 30-day SMS + email check-ins sent through a slow (1 per 3 min) queue."""
 import asyncio
 import hmac
 import io
@@ -27,12 +27,16 @@ SEND_GAP = 180
 RETRY_DELAY = timedelta(minutes=10)
 MAX_RETRIES = 3
 RUN_WINDOW = 14 * 60
-WA_NUMBER = (os.environ.get("MSG91_WA_NUMBER") or "").strip()
-WA_TEMPLATE = (os.environ.get("MSG91_WA_TEMPLATE") or "").strip()
-WA_LANG = (os.environ.get("MSG91_WA_TEMPLATE_LANG") or "en").strip()
+SMS_TEMPLATE = (os.environ.get("MSG91_AVAIL_SMS_TEMPLATE_ID") or "").strip()
+EMAIL_TEMPLATE = (os.environ.get("MSG91_AVAIL_EMAIL_TEMPLATE_ID") or "").strip()
+EMAIL_DOMAIN = (os.environ.get("MSG91_EMAIL_DOMAIN") or "").strip()
+EMAIL_FROM = (os.environ.get("MSG91_EMAIL_FROM") or "").strip()
+EMAIL_FROM_NAME = (os.environ.get("MSG91_EMAIL_FROM_NAME") or "CrewingConnect").strip()
 PUBLIC_APP_URL = (os.environ.get("PUBLIC_APP_URL") or "").strip().rstrip("/")
 CRON_SECRET = os.environ.get("WEBHOOK_CRON_SECRET") or ""
-MSG91_WA_URL = "https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/"
+MSG91_SMS_URL = "https://control.msg91.com/api/v5/flow"
+MSG91_EMAIL_URL = "https://control.msg91.com/api/v5/email/send"
+CHANNELS = ("sms", "email")
 DEFAULT_POSTER = Path(__file__).parent / "assets" / "availability_poster.jpg"
 # QR slot on the poster: centre x (of width), centre y (of height), QR size and white patch size (of width)
 QR_CX, QR_CY, QR_SIZE, QR_CLEAR = 0.4978, 0.7433, 0.29, 0.31
@@ -55,8 +59,12 @@ def _dt(s) -> Optional[datetime]:
     return d
 
 
-def wa_live() -> bool:
-    return bool(MSG91_AUTH_KEY and WA_NUMBER and WA_TEMPLATE)
+def sms_live() -> bool:
+    return bool(MSG91_AUTH_KEY and SMS_TEMPLATE)
+
+
+def email_live() -> bool:
+    return bool(MSG91_AUTH_KEY and EMAIL_TEMPLATE and EMAIL_DOMAIN and EMAIL_FROM)
 
 
 def first_name(name: str) -> str:
@@ -117,35 +125,67 @@ async def enqueue_due() -> int:
 
 
 def _message(seeker: dict, link: str) -> str:
-    return (f"Hi {first_name(seeker.get('name'))}, this is CrewingConnect. Are you on ship or on sofa? "
-            f"Update in 1 click — no login needed: {link}")
+    return (f"Hi {first_name(seeker.get('name'))}, this is CrewingConnect. How are you doing today? "
+            f"Update your availability in 1 click: {link} – Team CrewingConnect")
 
 
-async def send_whatsapp(seeker: dict, base: str) -> dict:
-    token = seeker.get("avail_token")
-    link = f"{base}/availability?token={token}"
-    poster = f"{base}/api/availability/poster/{token}.jpg"
-    text = _message(seeker, link)
-    if not wa_live():
-        logger.info(f"Availability WhatsApp SIMULATED -> ***{(seeker.get('mobile') or '')[-4:]}")
-        return {"mode": "simulated", "message": text, "poster_url": poster}
-    payload = {
-        "integrated_number": WA_NUMBER, "content_type": "template",
-        "payload": {"messaging_product": "whatsapp", "type": "template", "template": {
-            "name": WA_TEMPLATE, "language": {"code": WA_LANG, "policy": "deterministic"}, "namespace": None,
-            "to_and_components": [{"to": [_msg91_mobile(seeker.get("mobile", ""))], "components": {
-                "header_1": {"type": "image", "value": poster},
-                "body_1": {"type": "text", "value": first_name(seeker.get("name"))},
-                "body_2": {"type": "text", "value": link}}}]}}}
+async def _msg91_post(url: str, payload: dict) -> dict:
     async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=10)) as c:
-        r = await c.post(MSG91_WA_URL, json=payload, headers={"authkey": MSG91_AUTH_KEY, "Content-Type": "application/json"})
+        r = await c.post(url, json=payload, headers={"authkey": MSG91_AUTH_KEY, "accept": "application/json",
+                                                       "Content-Type": "application/json"})
     try:
         data = r.json()
     except ValueError:
         data = {"raw": r.text[:300]}
-    if not (r.is_success and data.get("status") == "success" and not data.get("hasError", False)):
-        raise RuntimeError(f"MSG91 {r.status_code}: {str(data)[:300]}")
-    return {"mode": "live", "message": text, "poster_url": poster, "request_id": data.get("request_id")}
+    data["_http"] = r.status_code
+    return data
+
+
+async def send_sms(seeker: dict, link: str) -> dict:
+    if not sms_live():
+        logger.info(f"Availability SMS SIMULATED -> ***{(seeker.get('mobile') or '')[-4:]}")
+        return {"mode": "simulated"}
+    data = await _msg91_post(MSG91_SMS_URL, {"template_id": SMS_TEMPLATE, "short_url": "0", "recipients": [{
+        "mobiles": _msg91_mobile(seeker.get("mobile", "")), "first_name": first_name(seeker.get("name")), "link": link}]})
+    if not (data["_http"] < 300 and str(data.get("type", "")).lower() == "success"):
+        raise RuntimeError(f"SMS {data['_http']}: {str(data)[:250]}")
+    return {"mode": "live", "request_id": str(data.get("message", ""))}
+
+
+async def send_email(seeker: dict, link: str, poster: str) -> dict:
+    if not email_live():
+        logger.info("Availability email SIMULATED")
+        return {"mode": "simulated"}
+    fn = first_name(seeker.get("name"))
+    data = await _msg91_post(MSG91_EMAIL_URL, {
+        "recipients": [{"to": [{"name": seeker.get("name") or fn, "email": seeker["email"]}],
+                        "variables": {"first_name": fn, "poster_image_url": poster, "link": link}}],
+        "from": {"name": EMAIL_FROM_NAME, "email": EMAIL_FROM}, "domain": EMAIL_DOMAIN, "template_id": EMAIL_TEMPLATE})
+    if not (data["_http"] < 300 and data.get("status") == "success" and not data.get("hasError", False)):
+        raise RuntimeError(f"Email {data['_http']}: {str(data)[:250]}")
+    return {"mode": "live", "request_id": (data.get("data") or {}).get("unique_id")}
+
+
+async def send_check(seeker: dict, base: str, channels: dict) -> tuple:
+    """Sends every channel not yet sent. Returns (updated channels, errors)."""
+    token = seeker.get("avail_token")
+    link = f"{base}/availability?token={token}"
+    poster = f"{base}/api/availability/poster/{token}.jpg"
+    channels, errors = dict(channels), []
+    for ch in CHANNELS:
+        if channels.get(ch) in ("sent", "skipped"):
+            continue
+        if ch == "email" and not (seeker.get("email") or "").strip():
+            channels[ch] = "skipped"
+            continue
+        try:
+            await (send_sms(seeker, link) if ch == "sms" else send_email(seeker, link, poster))
+            channels[ch] = "sent"
+        except Exception as e:
+            channels[ch] = "failed"
+            errors.append(str(e)[:300])
+    return channels, errors, {"message": _message(seeker, link), "poster_url": poster,
+                              "mode": "live" if (sms_live() and email_live()) else "simulated"}
 
 
 async def process_one(base: str) -> str:
@@ -164,19 +204,20 @@ async def process_one(base: str) -> str:
         await db.avail_queue.update_one({"id": item["id"]}, {"$set": {"status": "skipped"}})
         return "skipped"
     await db.settings.update_one({"key": "avail_last_send"}, {"$set": {"at": now.isoformat()}}, upsert=True)
-    try:
-        res = await send_whatsapp(seeker, base)
-        await db.avail_queue.update_one({"id": item["id"]}, {"$set": {"status": "sent", "sent_at": now.isoformat(), **res}})
+    channels, errors, info = await send_check(seeker, base, item.get("channels") or {})
+    upd = {"channels": channels, **info}
+    if not errors:
+        upd.update({"status": "sent", "sent_at": now.isoformat()})
         await db.seekers.update_one({"id": seeker["id"]}, {"$set": {"avail_last_sent_at": now.isoformat()}})
-    except Exception as e:
+    else:
         attempts = item.get("attempts", 0) + 1
-        logger.warning(f"Availability send failed (attempt {attempts}): {e}")
-        upd = {"attempts": attempts, "last_error": str(e)[:300]}
+        logger.warning(f"Availability send failed (attempt {attempts}): {'; '.join(errors)}")
+        upd.update({"attempts": attempts, "last_error": "; ".join(errors)[:300]})
         if attempts > MAX_RETRIES:
             upd["status"] = "failed"
         else:
             upd.update({"status": "pending", "next_attempt_at": (now + RETRY_DELAY).isoformat()})
-        await db.avail_queue.update_one({"id": item["id"]}, {"$set": upd})
+    await db.avail_queue.update_one({"id": item["id"]}, {"$set": upd})
     return "sent"
 
 
@@ -354,7 +395,7 @@ async def admin_availability(request: Request, status: str = Query(""), rank: st
                      "queue_status": q.get("status", ""), "seed": bool(s.get("seed"))})
     poster = await db.settings.find_one({"key": "avail_poster"}, {"_id": 0}) or {}
     return {"rows": rows, "ranks": sorted({s.get("rank") for s in seekers if s.get("rank")}),
-            "mode": "live" if wa_live() else "simulated",
+            "mode": "live" if (sms_live() and email_live()) else "simulated",
             "pending": await db.avail_queue.count_documents({"status": {"$in": ["pending", "sending"]}}),
             "poster": {"custom": bool(poster.get("path")), "uploaded_at": poster.get("uploaded_at"),
                        "filename": poster.get("filename")}}

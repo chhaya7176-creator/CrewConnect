@@ -224,3 +224,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Token 30-day expiry, renewed when queued. Personal poster /api/availability/poster/{token}.jpg overlays seafarer QR on poster.
 - Admin "Crew Availability" tab: table, status/rank filters, select + send request, poster upload (object storage).
 - Env needed for live sends: MSG91_WA_NUMBER, MSG91_WA_TEMPLATE, MSG91_WA_TEMPLATE_LANG (opt), PUBLIC_APP_URL (opt), WEBHOOK_CRON_SECRET.
+- 2026-11: WhatsApp replaced by MSG91 SMS (Flow API, vars first_name/link) + MSG91 Email (template vars first_name/poster_image_url/link,
+  HTML in /app/memory/availability_email_template.html). Per-channel retry (only failed channel resent; no email -> skipped).
+  /availability page shows personal poster on top. Env for live: MSG91_AVAIL_SMS_TEMPLATE_ID, MSG91_AVAIL_EMAIL_TEMPLATE_ID,
+  MSG91_EMAIL_DOMAIN, MSG91_EMAIL_FROM, MSG91_EMAIL_FROM_NAME (opt). Both SIMULATED until set.
