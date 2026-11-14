@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 export const HomeBanners = () => {
   const [banners, setBanners] = useState([]);
   const navigate = useNavigate();
-  useEffect(() => { api.get("/banners").then((r) => setBanners(r.data.banners || [])).catch(() => {}); }, []);
+  useEffect(() => { api.get("/banners").then((r) => setBanners((r.data.banners || []).filter((b) => !String(b.title || "").startsWith("TEST_") && !String(b.company_name || "").startsWith("TEST_")))).catch(() => {}); }, []);
   if (!banners.length) return null;
   return (
     <div className="relative z-10 max-w-[1600px] mx-auto px-5 sm:px-8 pt-3 flex flex-wrap gap-3" data-testid="home-banners">

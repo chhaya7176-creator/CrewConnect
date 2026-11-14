@@ -8,7 +8,7 @@ import { CocMultiSelect } from "@/components/CocMultiSelect";
 
 const uidRow = () => Math.random().toString(36).slice(2);
 const GUIDE = "text-[#FF7A2E] font-bold";
-const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: [], us_visa: "", joining: "Immediate", date: "" });
+const newRow = () => ({ id: uidRow(), rank: "", vessel_type: "", sea_time: "", sea_time_priority: "Mandatory", coc: ["Any"], us_visa: "", joining: "Immediate", date: "" });
 const toDMY = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const rowDone = (r) => r.rank && r.vessel_type && r.sea_time && r.coc.length && r.us_visa && (r.joining === "Immediate" || r.date);
 const rowMissing = (r) => [

@@ -209,3 +209,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - P2: Company branding/advertising paid placements (mentioned in monetization #4)
 - P2: Email/push notifications on new match
 - P2: Filter out seed data in production; admin console
+
+## 2026-06 update
+- Homepage promo lines centred, blue (#4DA3FF); TEST_ sponsored banners hidden on homepage (record kept in DB)
+- Requirement form: Acceptable COC defaults to ["Any"] on new rows

@@ -30,10 +30,10 @@ export default function Home() {
       <Navbar onLogin={() => setLoginOpen(true)} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
       <div className="relative z-10 max-w-[1600px] mx-auto px-5 sm:px-8 pt-3" data-testid="home-promo-banner">
-        <div className="rounded-xl border border-[#FF5A00]/50 bg-black/45 backdrop-blur-sm px-5 py-3 space-y-1">
-          <p className="font-bold text-white text-sm sm:text-base" data-testid="home-promo-line-1">Your boat to connect to shipping companies directly.</p>
-          <p className="font-bold text-white text-sm sm:text-base" data-testid="home-promo-line-2">Store your documents, safely and ready to share.</p>
-          <p className="font-bold text-white text-sm sm:text-base" data-testid="home-promo-line-3">No additional fees, no service charges.</p>
+        <div className="rounded-xl border border-[#FF5A00]/50 bg-black/45 backdrop-blur-sm px-5 py-3 space-y-1 text-center">
+          <p className="font-bold text-[#4DA3FF] text-sm sm:text-base" data-testid="home-promo-line-1">Your boat to connect to shipping companies directly.</p>
+          <p className="font-bold text-[#4DA3FF] text-sm sm:text-base" data-testid="home-promo-line-2">Store your documents, safely and ready to share.</p>
+          <p className="font-bold text-[#4DA3FF] text-sm sm:text-base" data-testid="home-promo-line-3">No additional fees, no service charges.</p>
         </div>
       </div>
       <HomeBanners />
