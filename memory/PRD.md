@@ -124,6 +124,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## Change (2026-06) — Twilio WhatsApp ready
 - Company match alerts + feedback alert to +919322225926 use Twilio WhatsApp once TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (+ TWILIO_CONTENT_SID template for company alerts) are set. Sender auto-prefixed with "whatsapp:". Keys NOT added (user skipped) → still DEMO.
 
+## Change (2026-06) — Home promo lines, thicker role boxes, RPSL manual entry
+- Home: bold 3-line promo box above sponsored banners (sponsored banners kept). Role boxes border-4 + stronger pulse.
+- RPSL: lookup miss → manual entry, format ^[A-Z]{3}-\d+$ (manual only; DG numbers like RPSL-MUM-162077 still auto-verify). Company name step always shown (pre-filled + editable when lookup finds it). Not tested by testing agent (user request). Not deployed.
+
 ## Change (2026-06) — "Others" custom rank
 - RankSelect: picking "Others" shows a free-text rank input (max 15 chars, live counter); chat uses an OK button (confirmCustom). Bulk endpoint accepts custom ranks ≤15 chars. Self-checked via curl only (user: no testing agent). Not deployed.
 

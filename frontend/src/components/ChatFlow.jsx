@@ -63,6 +63,7 @@ export const ChatFlow = () => {
   const navigate = useNavigate();
   const returningRef = useRef(false);
   const [otpFailed, setOtpFailed] = useState(false);
+  const [rpslManual, setRpslManual] = useState(false);
   const [cfg, setCfg] = useState(null);
   const [role, setRole] = useState(null);
   const [flow, setFlow] = useState([]);
@@ -154,6 +155,10 @@ export const ChatFlow = () => {
   };
 
   const step = flow[idx];
+  useEffect(() => {
+    if (step?.key === "company_name" && form.company_name) setInput(form.company_name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step?.key]);
 
   const requestOtp = async (curFlow, curIdx, mobileVal) => {
     try {
@@ -205,7 +210,7 @@ export const ChatFlow = () => {
       <button
         onClick={() => startRole("seeker")}
         disabled={!cfg}
-        className="role-blink group p-4 rounded-xl border-2 border-[#FF5A00] bg-black/20 hover:bg-[#FF5A00]/10 hover:-translate-y-1 transition-transform text-left disabled:opacity-50"
+        className="role-blink group p-4 rounded-xl border-4 border-[#FF5A00] bg-black/20 hover:bg-[#FF5A00]/10 hover:-translate-y-1 transition-transform text-left disabled:opacity-50"
         data-testid="role-seeker-btn"
       >
         <Ship className="w-6 h-6 text-[#FF5A00] mb-2" />
@@ -215,7 +220,7 @@ export const ChatFlow = () => {
       <button
         onClick={() => startRole("provider")}
         disabled={!cfg}
-        className="role-blink-blue group p-4 rounded-xl border-2 border-[#0066FF] bg-black/20 hover:bg-[#0066FF]/10 hover:-translate-y-1 transition-transform text-left disabled:opacity-50"
+        className="role-blink-blue group p-4 rounded-xl border-4 border-[#0066FF] bg-black/20 hover:bg-[#0066FF]/10 hover:-translate-y-1 transition-transform text-left disabled:opacity-50"
         data-testid="role-provider-btn"
       >
         <Building2 className="w-6 h-6 text-[#0066FF] mb-2" />
@@ -336,13 +341,27 @@ export const ChatFlow = () => {
         return;
       }
       if (!res.data?.found) {
-        addBot("⚠️ This RPSL number isn't in the DG Shipping approved registry. Please enter a valid RPSL number to proceed.");
+        if (!rpslManual) {
+          setRpslManual(true);
+          addBot("⚠️ We couldn't find this number in the DG Shipping list. Please type your RPSL number manually in the format <b>ABC-12345</b> (3 capital letters, a hyphen, then numbers).");
+          return;
+        }
+        if (!/^[A-Z]{3}-\d+$/.test(value.trim())) {
+          addBot("⚠️ Invalid format. Please enter exactly 3 capital letters, a hyphen, then numbers — e.g. <b>ABC-12345</b>.");
+          return;
+        }
+        const nf = { ...form, rpsl_number: value.trim() };
+        setForm(nf);
+        addBot("Noted — RPSL number saved. You'll enter your company name next.");
+        if (flow[idx + 1]?.type === "otp") await requestOtp(flow, idx, nf.mobile);
+        else advance(flow, idx);
         return;
       }
       const company = res.data.company_name;
       const nf = { ...form, rpsl_number: res.data.license || value, company_name: company };
       setForm(nf);
-      setFlow((prev) => prev.filter((f) => f.key !== "company_name"));
+      setFlow((prev) => prev.map((f) => (f.key === "company_name"
+        ? { ...f, bot: `We found <b>${company}</b> on the DG Shipping list. Confirm or edit your company name.` } : f)));
       addBot(`✅ RPSL verified — ${company}`);
       if (flow[idx + 1]?.type === "otp") {
         await requestOtp(flow, idx, nf.mobile);
