@@ -645,6 +645,10 @@ export const ChatFlow = () => {
             if (isOtp) setInput(v.replace(/\D/g, ""));
             else if (isMobile) setInput(v.replace(/[^\d+]/g, ""));
             else if (step.format === "date") setInput(formatDateInput(v));
+            else if (step.key === "rpsl_number") {
+              const c = v.toUpperCase().replace(/[-\s]/g, "");
+              setInput(c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
+            }
             else setInput(v);
           }}
           onKeyDown={(e) => {

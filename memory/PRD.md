@@ -213,3 +213,5 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 ## 2026-06 update
 - Homepage promo lines centred, blue (#4DA3FF); TEST_ sponsored banners hidden on homepage (record kept in DB)
 - Requirement form: Acceptable COC defaults to ["Any"] on new rows
+- OTP_TEST_MODE (123456) now forced off when APP_ENV=production (server.py)
+- RPSL chat input auto-uppercases and inserts hyphen after 3rd char (ChatFlow.jsx)
