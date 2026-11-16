@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
-import { Anchor, Ship, Sofa, Zap, CalendarDays, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
+import { Anchor, Home, Ship, Sofa, Zap, CalendarDays, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { api, API } from "@/lib/api";
 
@@ -23,6 +23,9 @@ const Shell = ({ children }) => (
     <header className="px-5 py-4 flex items-center gap-2 border-b border-white/10">
       <div className="w-8 h-8 rounded-lg bg-[#FF5A00] flex items-center justify-center"><Anchor className="w-4 h-4" /></div>
       <span className="font-heading font-extrabold">CrewingConnect</span>
+      <Link to="/" className="ml-auto flex items-center gap-1.5 text-sm text-[#F3F4F6] hover:text-white px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors" data-testid="availability-home-btn">
+        <Home className="w-4 h-4" /> Home
+      </Link>
     </header>
     <main className="flex-1 w-full max-w-md mx-auto px-5 py-6">{children}</main>
   </div>

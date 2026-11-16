@@ -70,6 +70,13 @@ body {
 .field-blink { animation: field-blink 1.3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .field-blink { animation: none; border-color: rgba(223,255,0,0.8); } }
 
+@keyframes support-blink {
+    0%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(255, 122, 46, 0.7); }
+    50% { opacity: 0.55; text-shadow: none; }
+}
+.support-blink { animation: support-blink 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .support-blink { animation: none; } }
+
 @keyframes role-blink {
     0%, 100% { border-color: rgba(255, 90, 0, 1); box-shadow: 0 0 0 2px rgba(255, 90, 0, 0.55), 0 0 22px 4px rgba(255, 90, 0, 0.45); }
     50% { border-color: rgba(255, 90, 0, 0.6); box-shadow: 0 0 0 0 rgba(255, 90, 0, 0.2), 0 0 10px 1px rgba(255, 90, 0, 0.2); }

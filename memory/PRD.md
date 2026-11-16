@@ -228,3 +228,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
   HTML in /app/memory/availability_email_template.html). Per-channel retry (only failed channel resent; no email -> skipped).
   /availability page shows personal poster on top. Env for live: MSG91_AVAIL_SMS_TEMPLATE_ID, MSG91_AVAIL_EMAIL_TEMPLATE_ID,
   MSG91_EMAIL_DOMAIN, MSG91_EMAIL_FROM, MSG91_EMAIL_FROM_NAME (opt). Both SIMULATED until set.
+- 2026-11: Dashboard "Support" tab renamed "Contact Support" (blinking label), ContactSupport card (support@crewingconnect.com, WhatsApp +91 7021486270) above feedback/privacy; Home button in Navbar + availability page header.

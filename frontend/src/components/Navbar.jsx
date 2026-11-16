@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Anchor, LayoutDashboard, LogOut, LogIn, ShieldCheck } from "lucide-react";
+import { Anchor, Home, LayoutDashboard, LogOut, LogIn, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 
@@ -24,7 +24,16 @@ export const Navbar = ({ onLogin }) => {
           </div>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <Button
+            variant="ghost"
+            className="text-[#F3F4F6] hover:bg-white/5 hover:text-white gap-2 px-2.5 sm:px-4"
+            onClick={() => navigate("/")}
+            data-testid="nav-home-btn"
+            aria-label="Home"
+          >
+            <Home className="w-4 h-4" /> <span className="hidden sm:inline">Home</span>
+          </Button>
           <Link to="/privacy" className="text-xs text-[#8A8F9E] hover:text-white transition-colors mr-1 hidden sm:inline" data-testid="nav-privacy-link">Privacy</Link>
           {user ? (
             <>

@@ -8,6 +8,7 @@ import { StandardCV } from "@/components/StandardCV";
 import { Movement } from "@/components/Movement";
 import { SavedSearches } from "@/components/SavedSearches";
 import { FeedbackCard } from "@/components/FeedbackCard";
+import { ContactSupport } from "@/components/ContactSupport";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -118,7 +119,7 @@ export default function Dashboard() {
             <TabTrig value="cv" icon={FileScan}>Standard CV</TabTrig>
             <TabTrig value="movement" icon={Navigation}>Availability</TabTrig>
             <TabTrig value="history" icon={History}>History</TabTrig>
-            <TabTrig value="support" icon={MessageSquareWarning}>Support</TabTrig>
+            <TabTrig value="support" icon={MessageSquareWarning}><span className="support-blink">Contact Support</span></TabTrig>
           </TabsList>
 
           <TabsContent value="matches" className="mt-6">
@@ -153,6 +154,7 @@ export default function Dashboard() {
             <HistoryView data={data} />
           </TabsContent>
           <TabsContent value="support" className="mt-6 space-y-6">
+            <ContactSupport />
             <FeedbackCard />
             <DataRights />
           </TabsContent>
