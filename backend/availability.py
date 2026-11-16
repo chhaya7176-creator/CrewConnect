@@ -37,6 +37,9 @@ CRON_SECRET = os.environ.get("WEBHOOK_CRON_SECRET") or ""
 MSG91_SMS_URL = "https://control.msg91.com/api/v5/flow"
 MSG91_EMAIL_URL = "https://control.msg91.com/api/v5/email/send"
 CHANNELS = ("sms", "email")
+REMIND_AFTER = timedelta(days=7)
+REMINDER_SMS_TEMPLATE = (os.environ.get("MSG91_AVAIL_REMINDER_SMS_TEMPLATE_ID") or "").strip()
+REMINDER_EMAIL_TEMPLATE = (os.environ.get("MSG91_AVAIL_REMINDER_EMAIL_TEMPLATE_ID") or "").strip()
 DEFAULT_POSTER = Path(__file__).parent / "assets" / "availability_poster.jpg"
 # QR slot on the poster: centre x (of width), centre y (of height), QR size and white patch size (of width)
 QR_CX, QR_CY, QR_SIZE, QR_CLEAR = 0.4978, 0.7433, 0.29, 0.31
@@ -59,25 +62,38 @@ def _dt(s) -> Optional[datetime]:
     return d
 
 
-def sms_live() -> bool:
-    return bool(MSG91_AUTH_KEY and SMS_TEMPLATE)
+def _sms_tpl(kind: str = "check") -> str:
+    return REMINDER_SMS_TEMPLATE if kind == "reminder" else SMS_TEMPLATE
 
 
-def email_live() -> bool:
-    return bool(MSG91_AUTH_KEY and EMAIL_TEMPLATE and EMAIL_DOMAIN and EMAIL_FROM)
+def _email_tpl(kind: str = "check") -> str:
+    return REMINDER_EMAIL_TEMPLATE if kind == "reminder" else EMAIL_TEMPLATE
+
+
+def sms_live(kind: str = "check") -> bool:
+    return bool(MSG91_AUTH_KEY and _sms_tpl(kind))
+
+
+def email_live(kind: str = "check") -> bool:
+    return bool(MSG91_AUTH_KEY and _email_tpl(kind) and EMAIL_DOMAIN and EMAIL_FROM)
 
 
 def first_name(name: str) -> str:
     return ((name or "").strip().split(" ") or [""])[0] or "there"
 
 
+def _anchor(seeker: dict) -> Optional[datetime]:
+    # Cycle start: registration date, or the last reminder date (reminders reset the 30-day cycle).
+    return _dt(seeker.get("avail_anchor") or seeker.get("created_at"))
+
+
 def cycles_elapsed(seeker: dict, at: datetime) -> int:
-    created = _dt(seeker.get("created_at")) or at
+    created = _anchor(seeker) or at
     return max(0, int((at - created) / CYCLE))
 
 
 def next_check(seeker: dict, at: datetime) -> Optional[str]:
-    created = _dt(seeker.get("created_at"))
+    created = _anchor(seeker)
     if not created:
         return None
     return (created + (cycles_elapsed(seeker, at) + 1) * CYCLE).isoformat()
@@ -97,15 +113,16 @@ async def _base_url(request: Optional[Request] = None) -> str:
 
 
 # ---------------- Queue ----------------
-async def enqueue(seeker: dict, source: str) -> bool:
+async def enqueue(seeker: dict, source: str, kind: str = "check") -> bool:
     if await db.avail_queue.find_one({"seeker_id": seeker["id"], "status": {"$in": ["pending", "sending"]}}):
         return False
     now = _now()
-    token = secrets.token_urlsafe(24)
+    # Reminders keep the same link (just extend it); new checks get a fresh link.
+    token = (seeker.get("avail_token") if kind == "reminder" else None) or secrets.token_urlsafe(24)
     await db.seekers.update_one({"id": seeker["id"]}, {"$set": {
         "avail_token": token, "avail_token_expires_at": (now + CYCLE).isoformat()}})
     await db.avail_queue.insert_one({
-        "id": str(uuid.uuid4()), "seeker_id": seeker["id"], "source": source, "status": "pending",
+        "id": str(uuid.uuid4()), "seeker_id": seeker["id"], "source": source, "kind": kind, "status": "pending",
         "attempts": 0, "next_attempt_at": now.isoformat(), "created_at": now.isoformat()})
     return True
 
@@ -113,7 +130,16 @@ async def enqueue(seeker: dict, source: str) -> bool:
 async def enqueue_due() -> int:
     now, queued = _now(), 0
     q = {**ACTIVE_FILTER, "seed": {"$ne": True}, "mobile": {"$nin": ["", None]}}
-    async for s in db.seekers.find(q, {"_id": 0, "id": 1, "created_at": 1, "avail_cycle": 1}):
+    fields = {"_id": 0, "id": 1, "created_at": 1, "avail_cycle": 1, "avail_anchor": 1, "avail_token": 1,
+              "avail_last_sent_at": 1, "avail_updated_at": 1, "avail_reminder_for": 1}
+    async for s in db.seekers.find(q, fields):
+        last = s.get("avail_last_sent_at")
+        answered = (s.get("avail_updated_at") or "") > (last or "")
+        if last and not answered and s.get("avail_reminder_for") != last and _dt(last) + REMIND_AFTER <= now:
+            if await enqueue(s, "reminder", kind="reminder"):
+                queued += 1
+                await db.seekers.update_one({"id": s["id"]}, {"$set": {"avail_reminder_for": last}})
+            continue
         c = cycles_elapsed(s, now)
         if "avail_cycle" not in s:
             await db.seekers.update_one({"id": s["id"]}, {"$set": {"avail_cycle": c}})
@@ -124,7 +150,10 @@ async def enqueue_due() -> int:
     return queued
 
 
-def _message(seeker: dict, link: str) -> str:
+def _message(seeker: dict, link: str, kind: str = "check") -> str:
+    if kind == "reminder":
+        return (f"Hi {first_name(seeker.get('name'))}, just a gentle reminder from CrewingConnect — "
+                f"tell us if you're on ship or on sofa in 1 click: {link} – Team CrewingConnect")
     return (f"Hi {first_name(seeker.get('name'))}, this is CrewingConnect. How are you doing today? "
             f"Update your availability in 1 click: {link} – Team CrewingConnect")
 
@@ -141,32 +170,32 @@ async def _msg91_post(url: str, payload: dict) -> dict:
     return data
 
 
-async def send_sms(seeker: dict, link: str) -> dict:
-    if not sms_live():
+async def send_sms(seeker: dict, link: str, kind: str = "check") -> dict:
+    if not sms_live(kind):
         logger.info(f"Availability SMS SIMULATED -> ***{(seeker.get('mobile') or '')[-4:]}")
         return {"mode": "simulated"}
-    data = await _msg91_post(MSG91_SMS_URL, {"template_id": SMS_TEMPLATE, "short_url": "0", "recipients": [{
+    data = await _msg91_post(MSG91_SMS_URL, {"template_id": _sms_tpl(kind), "short_url": "0", "recipients": [{
         "mobiles": _msg91_mobile(seeker.get("mobile", "")), "first_name": first_name(seeker.get("name")), "link": link}]})
     if not (data["_http"] < 300 and str(data.get("type", "")).lower() == "success"):
         raise RuntimeError(f"SMS {data['_http']}: {str(data)[:250]}")
     return {"mode": "live", "request_id": str(data.get("message", ""))}
 
 
-async def send_email(seeker: dict, link: str, poster: str) -> dict:
-    if not email_live():
+async def send_email(seeker: dict, link: str, poster: str, kind: str = "check") -> dict:
+    if not email_live(kind):
         logger.info("Availability email SIMULATED")
         return {"mode": "simulated"}
     fn = first_name(seeker.get("name"))
     data = await _msg91_post(MSG91_EMAIL_URL, {
         "recipients": [{"to": [{"name": seeker.get("name") or fn, "email": seeker["email"]}],
                         "variables": {"first_name": fn, "poster_image_url": poster, "link": link}}],
-        "from": {"name": EMAIL_FROM_NAME, "email": EMAIL_FROM}, "domain": EMAIL_DOMAIN, "template_id": EMAIL_TEMPLATE})
+        "from": {"name": EMAIL_FROM_NAME, "email": EMAIL_FROM}, "domain": EMAIL_DOMAIN, "template_id": _email_tpl(kind)})
     if not (data["_http"] < 300 and data.get("status") == "success" and not data.get("hasError", False)):
         raise RuntimeError(f"Email {data['_http']}: {str(data)[:250]}")
     return {"mode": "live", "request_id": (data.get("data") or {}).get("unique_id")}
 
 
-async def send_check(seeker: dict, base: str, channels: dict) -> tuple:
+async def send_check(seeker: dict, base: str, channels: dict, kind: str = "check") -> tuple:
     """Sends every channel not yet sent. Returns (updated channels, errors)."""
     token = seeker.get("avail_token")
     link = f"{base}/availability?token={token}"
@@ -179,13 +208,13 @@ async def send_check(seeker: dict, base: str, channels: dict) -> tuple:
             channels[ch] = "skipped"
             continue
         try:
-            await (send_sms(seeker, link) if ch == "sms" else send_email(seeker, link, poster))
+            await (send_sms(seeker, link, kind) if ch == "sms" else send_email(seeker, link, poster, kind))
             channels[ch] = "sent"
         except Exception as e:
             channels[ch] = "failed"
             errors.append(str(e)[:300])
-    return channels, errors, {"message": _message(seeker, link), "poster_url": poster,
-                              "mode": "live" if (sms_live() and email_live()) else "simulated"}
+    return channels, errors, {"message": _message(seeker, link, kind), "poster_url": poster,
+                              "mode": "live" if (sms_live(kind) and email_live(kind)) else "simulated"}
 
 
 async def process_one(base: str) -> str:
@@ -204,11 +233,17 @@ async def process_one(base: str) -> str:
         await db.avail_queue.update_one({"id": item["id"]}, {"$set": {"status": "skipped"}})
         return "skipped"
     await db.settings.update_one({"key": "avail_last_send"}, {"$set": {"at": now.isoformat()}}, upsert=True)
-    channels, errors, info = await send_check(seeker, base, item.get("channels") or {})
+    kind = item.get("kind", "check")
+    channels, errors, info = await send_check(seeker, base, item.get("channels") or {}, kind)
     upd = {"channels": channels, **info}
     if not errors:
         upd.update({"status": "sent", "sent_at": now.isoformat()})
-        await db.seekers.update_one({"id": seeker["id"]}, {"$set": {"avail_last_sent_at": now.isoformat()}})
+        if kind == "reminder":
+            await db.seekers.update_one({"id": seeker["id"]}, {"$set": {
+                "avail_anchor": now.isoformat(), "avail_cycle": 0,
+                "avail_reminder_for": seeker.get("avail_last_sent_at"), "avail_reminded_at": now.isoformat()}})
+        else:
+            await db.seekers.update_one({"id": seeker["id"]}, {"$set": {"avail_last_sent_at": now.isoformat()}})
     else:
         attempts = item.get("attempts", 0) + 1
         logger.warning(f"Availability send failed (attempt {attempts}): {'; '.join(errors)}")

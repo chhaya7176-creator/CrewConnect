@@ -3,6 +3,7 @@ import { Navbar } from "@/components/Navbar";
 import { LoginDialog } from "@/components/LoginDialog";
 import { ChatFlow } from "@/components/ChatFlow";
 import { HomeBanners } from "@/components/HomeBanners";
+import { WhatsAppBubble } from "@/components/WhatsAppBubble";
 import { ShieldCheck, Zap, IndianRupee, Users, TrendingUp, FileCheck2 } from "lucide-react";
 
 const SEA_BG = "https://static.prod-images.emergentagent.com/jobs/73dfd5f5-2c66-45fa-b175-89ba7a0303b2/images/07a6b47f6021204a8f54a17e0c6c17007f53b73bc1e2e2a5f074a57c776d0174.jpeg";
@@ -102,6 +103,7 @@ export default function Home() {
           </div>
         </div>
       </div>
+      <WhatsAppBubble />
     </div>
   );
 }

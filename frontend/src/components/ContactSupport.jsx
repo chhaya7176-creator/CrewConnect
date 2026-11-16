@@ -1,4 +1,4 @@
-import { Mail, MessageCircle } from "lucide-react";
+import { Clock, Mail, MessageCircle } from "lucide-react";
 
 const EMAIL = "support@crewingconnect.com";
 const WHATSAPP = "+91 7021486270";
@@ -29,5 +29,8 @@ export const ContactSupport = () => (
       <Option href={`mailto:${EMAIL}`} icon={Mail} title="Email us" value={EMAIL} color="#3B9AC4" testId="contact-support-email" />
       <Option href="https://wa.me/917021486270" icon={MessageCircle} title="WhatsApp us" value={WHATSAPP} color="#25D366" testId="contact-support-whatsapp" />
     </div>
+    <p className="flex items-center gap-1.5 text-xs text-[#8A8F9E] mt-3" data-testid="contact-support-hours">
+      <Clock className="w-3.5 h-3.5" /> We typically reply within 24 hours
+    </p>
   </div>
 );

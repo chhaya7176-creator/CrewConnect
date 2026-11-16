@@ -23,6 +23,7 @@ from datetime import datetime, timezone, timedelta
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+from support_email import send_feedback_email  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -1795,6 +1796,13 @@ async def submit_feedback(fb: FeedbackIn, user=Depends(get_current_user)):
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     await db.feedback.insert_one(dict(doc))
     await send_feedback_whatsapp(name=sender_name, mobile=user.get("mobile"), message=fb.message)
+    try:
+        await send_feedback_email(name=sender_name, mobile=user.get("mobile") or "",
+                                  category=doc.get("category") or "", message=fb.message)
+        await db.feedback.update_one({"id": doc["id"]}, {"$set": {"email_status": "sent"}})
+    except Exception as e:
+        logger.error(f"Feedback email to support failed: {e}")
+        await db.feedback.update_one({"id": doc["id"]}, {"$set": {"email_status": "failed"}})
     return {"success": True}
 
 
