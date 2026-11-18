@@ -1084,13 +1084,13 @@ def provider_card(p: dict, elig: bool) -> dict:
 
 
 @api_router.get("/matches")
-async def get_matches(user=Depends(get_current_user)):
+async def get_matches(view: str = Query(""), user=Depends(get_current_user)):
     seeker = await db.seekers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)])
     provider = await db.providers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)])
 
     result = {"role": None, "matches": []}
 
-    if provider:
+    if provider and not (view == "seeker" and seeker):
         result["role"] = "provider"
         unlocks = await db.unlocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
         unlocked_ids = {u["seeker_id"] for u in unlocks}
@@ -1215,12 +1215,16 @@ async def delete_saved_search(sid: str, user=Depends(get_current_user)):
 
 
 @api_router.get("/browse")
-async def browse_all(company: str = Query(None), user=Depends(get_current_user)):
+async def browse_all(company: str = Query(None), view: str = Query(""), user=Depends(get_current_user)):
     provider = await db.providers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)])
     seeker = await db.seekers.find_one({"user_id": user["id"]}, {"_id": 0}, sort=[("created_at", -1)])
     result = {"role": None, "matches": []}
     urole = user.get("role")
     is_company = (urole == "provider") if urole in ("provider", "seeker") else (bool(provider) and not seeker)
+    if view == "seeker" and seeker:
+        is_company = False
+    elif view == "provider" and provider:
+        is_company = True
     if is_company:
         result["role"] = "provider"
         unlocks = await db.unlocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(2000)

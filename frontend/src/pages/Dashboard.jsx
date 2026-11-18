@@ -28,6 +28,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [loginOpen, setLoginOpen] = useState(false);
   const [data, setData] = useState(null);
+  const [view, setView] = useState("");
 
   const loadDashboard = async () => {
     try {
@@ -63,9 +64,14 @@ export default function Dashboard() {
     );
   }
 
-  const seekerProfile = data?.seeker_profiles?.[data.seeker_profiles.length - 1];
-  const providerReq = data?.provider_requirements?.[data.provider_requirements.length - 1];
-  const isSeeker = !!seekerProfile && !providerReq;
+  const lastSeeker = data?.seeker_profiles?.[data.seeker_profiles.length - 1];
+  const lastProvider = data?.provider_requirements?.[data.provider_requirements.length - 1];
+  const dual = !!lastSeeker && !!lastProvider;
+  // Seafarer and company views are fully separate; dual accounts switch between them.
+  const activeView = view || (dual ? (user?.role === "seeker" ? "seeker" : "provider") : lastProvider ? "provider" : "seeker");
+  const providerReq = activeView === "provider" ? lastProvider : null;
+  const seekerProfile = activeView === "seeker" ? lastSeeker : null;
+  const viewParam = dual ? activeView : "";
   const companyParam = new URLSearchParams(window.location.search).get("company");
 
   return (
@@ -96,19 +102,25 @@ export default function Dashboard() {
           )}
         </div>
 
+        {dual && <ViewSwitch view={activeView} onChange={setView} />}
+
         {providerReq && <FreeLaunchCountdown />}
 
         {/* Overview stat cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          <StatCard icon={Users} label={providerReq ? "Requirements" : "Profiles"} value={(data?.seeker_profiles?.length || 0) + (data?.provider_requirements?.length || 0)} />
-          <StatCard icon={FileText} label="Documents" value={data?.documents_count ?? "—"} accent />
-          <StatCard icon={IndianRupee} label="CVs Unlocked" value={data?.unlocks?.length || 0} />
-          <StatCard icon={History} label="Payments" value={data?.payments?.length || 0} />
-        </div>
+        {providerReq ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <StatCard icon={Users} label="Requirements" value={data?.provider_requirements?.length || 0} />
+            <StatCard icon={FileText} label="Documents" value={data?.documents_count ?? "—"} accent />
+            <StatCard icon={IndianRupee} label="CVs Unlocked" value={data?.unlocks?.length || 0} />
+            <StatCard icon={History} label="Payments" value={data?.payments?.length || 0} />
+          </div>
+        ) : (
+          <SeekerStats profile={seekerProfile} data={data} />
+        )}
 
         {providerReq && <CompanyPlan />}
 
-        <Tabs defaultValue={companyParam ? "browse" : "matches"} className="w-full">
+        <Tabs key={activeView} defaultValue={companyParam ? "browse" : "matches"} className="w-full">
           <TabsList className="bg-[#0A0B12] border border-white/10 flex-wrap h-auto p-1">
             <TabTrig value="matches" icon={Users}>Matches</TabTrig>
             <TabTrig value="browse" icon={Globe}>{providerReq ? "All Crew" : "All Vacancies"}</TabTrig>
@@ -123,10 +135,10 @@ export default function Dashboard() {
           </TabsList>
 
           <TabsContent value="matches" className="mt-6">
-            <Matches onChange={loadDashboard} />
+            <Matches view={viewParam} onChange={loadDashboard} />
           </TabsContent>
           <TabsContent value="browse" className="mt-6">
-            <Matches browse companyId={companyParam} onChange={loadDashboard} />
+            <Matches browse companyId={companyParam} view={viewParam} onChange={loadDashboard} />
           </TabsContent>
           {providerReq && (
             <TabsContent value="crew-planner" className="mt-6">
@@ -139,7 +151,7 @@ export default function Dashboard() {
             </TabsContent>
           )}
           <TabsContent value="posts" className="mt-6">
-            <MyPosts data={data} onChange={loadDashboard} />
+            <MyPosts data={data} isCompany={!!providerReq} onChange={loadDashboard} />
           </TabsContent>
           <TabsContent value="documents" className="mt-6">
             <Documents onChange={loadDashboard} />
@@ -151,7 +163,7 @@ export default function Dashboard() {
             <Movement />
           </TabsContent>
           <TabsContent value="history" className="mt-6">
-            <HistoryView data={data} />
+            <HistoryView data={data} isCompany={!!providerReq} />
           </TabsContent>
           <TabsContent value="support" className="mt-6 space-y-6">
             <ContactSupport />
@@ -164,10 +176,43 @@ export default function Dashboard() {
   );
 }
 
-const StatCard = ({ icon: Icon, label, value, accent }) => (
+const ViewSwitch = ({ view, onChange }) => (
+  <div className="inline-flex rounded-full border border-white/10 bg-[#0A0B12] p-1 mb-6" data-testid="dashboard-view-switch">
+    {[["seeker", "Seafarer view"], ["provider", "Company view"]].map(([v, label]) => (
+      <button
+        key={v}
+        type="button"
+        onClick={() => onChange(v)}
+        className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${view === v ? "bg-[#FF5A00] text-white" : "text-[#8A8F9E] hover:text-white"}`}
+        data-testid={`dashboard-view-${v}`}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+);
+
+const PROFILE_FIELDS = ["name", "email", "rank", "vessel_type", "sea_time", "coc", "us_visa", "availability"];
+
+const SeekerStats = ({ profile, data }) => {
+  const filled = PROFILE_FIELDS.filter((k) => String(profile?.[k] || "").trim()).length + ((data?.documents_count || 0) > 0 ? 1 : 0);
+  const pct = profile ? Math.round((100 * filled) / (PROFILE_FIELDS.length + 1)) : 0;
+  const where = profile?.avail_location || "";
+  const join = profile?.avail_join || profile?.availability || "";
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8" data-testid="seeker-stats">
+      <StatCard icon={Users} label="Profile completion" value={`${pct}%`} />
+      <StatCard icon={FileText} label="Documents" value={data?.documents_count ?? "—"} accent />
+      <StatCard icon={Navigation} label="Availability status" value={where || "Not set"} small />
+      <StatCard icon={Rocket} label="Available to join" value={join || "—"} small />
+    </div>
+  );
+};
+
+const StatCard = ({ icon: Icon, label, value, accent, small }) => (
   <div className={`p-5 rounded-xl border bg-[#0A0B12] ${accent ? "border-[#FF5A00]/40" : "border-white/10"}`} data-testid={`stat-${label}`}>
     <Icon className={`w-5 h-5 mb-3 ${accent ? "text-[#FF5A00]" : "text-[#0066FF]"}`} />
-    <div className="font-heading font-extrabold text-3xl font-data">{value}</div>
+    <div className={`font-heading font-extrabold font-data ${small ? "text-xl leading-tight" : "text-3xl"}`}>{value}</div>
     <div className="text-xs text-[#8A8F9E] mt-1">{label}</div>
   </div>
 );
@@ -182,12 +227,18 @@ const TabTrig = ({ value, icon: Icon, children, highlight }) => (
   </TabsTrigger>
 );
 
-const HistoryView = ({ data }) => {
-  const items = [
-    ...(data?.seeker_profiles || []).map((s) => ({ type: "Seeker profile", label: `${s.rank} · ${s.vessel_type}`, at: s.created_at })),
+const SEEKER_PAYMENTS = ["boost", "get_noticed_faster", "registration"];
+
+const HistoryView = ({ data, isCompany }) => {
+  const dual = (data?.seeker_profiles?.length || 0) > 0 && (data?.provider_requirements?.length || 0) > 0;
+  const items = isCompany ? [
+    ...(dual ? [] : (data?.seeker_profiles || []).map((s) => ({ type: "Seeker profile", label: `${s.rank} · ${s.vessel_type}`, at: s.created_at }))),
     ...(data?.provider_requirements || []).map((p) => ({ type: "Requirement", label: `${p.rank} · ${p.vessel_type}`, at: p.created_at })),
     ...(data?.unlocks || []).map((u) => ({ type: "CV Unlocked (₹49)", label: `Candidate ${u.seeker_id.slice(0, 6)}`, at: u.at })),
-    ...(data?.payments || []).map((p) => ({ type: `Payment (₹${p.amount})`, label: p.type, at: p.at })),
+    ...(data?.payments || []).filter((p) => !dual || !SEEKER_PAYMENTS.includes(p.type)).map((p) => ({ type: `Payment (₹${p.amount})`, label: p.type, at: p.at })),
+  ] : [
+    ...(data?.seeker_profiles || []).map((s) => ({ type: "Seafarer profile", label: `${s.rank} · ${s.vessel_type}`, at: s.created_at })),
+    ...(data?.payments || []).filter((p) => SEEKER_PAYMENTS.includes(p.type)).map((p) => ({ type: `Payment (₹${p.amount})`, label: p.type === "registration" ? "Company contacts access" : "Profile boost", at: p.at })),
   ].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
 
   if (!items.length) return <Empty text="No history yet. Complete a profile to get started." />;
@@ -206,10 +257,9 @@ const HistoryView = ({ data }) => {
   );
 };
 
-const MyPosts = ({ data, onChange }) => {
+const MyPosts = ({ data, isCompany, onChange }) => {
   const reqs = data?.provider_requirements || [];
   const profs = data?.seeker_profiles || [];
-  const isCompany = reqs.length > 0;
   const items = isCompany ? reqs : profs;
   const [editing, setEditing] = useState(null);
   if (!items.length) return <Empty text="You haven't posted anything yet. Start in the chat on the home page." />;

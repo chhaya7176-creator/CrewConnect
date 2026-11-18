@@ -238,7 +238,7 @@ const CompanyAlerts = () => {
   );
 };
 
-export const Matches = ({ browse = false, companyId = null, onChange }) => {
+export const Matches = ({ browse = false, companyId = null, view = "", onChange }) => {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(null);
   const strike = useStrikePrices();
@@ -246,11 +246,11 @@ export const Matches = ({ browse = false, companyId = null, onChange }) => {
 
   const [status, setStatus] = useState(null);
 
-  const load = () => api.get(browse ? (companyId ? `/browse?company=${companyId}` : "/browse") : "/matches").then((r) => {
+  const load = () => api.get(browse ? "/browse" : "/matches", { params: { ...(browse && companyId ? { company: companyId } : {}), ...(view ? { view } : {}) } }).then((r) => {
     setRes(r.data);
     if (r.data.role === "provider") api.get("/company/status").then((s) => setStatus(s.data)).catch(() => {});
   }).catch(() => setRes({ role: null, matches: [] }));
-  useEffect(() => { load(); }, [browse, companyId]);
+  useEffect(() => { load(); }, [browse, companyId, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const refresh = () => api.get("/company/status").then((s) => setStatus(s.data)).catch(() => {});
