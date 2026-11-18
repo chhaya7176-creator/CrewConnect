@@ -21,6 +21,27 @@ const rowSummary = (r) => [
   `US visa: ${r.us_visa}`, `Joining: ${r.joining === "Immediate" ? "Immediate" : toDMY(r.date)}`,
 ].join(" · ");
 
+const STEPS = [
+  ["Rank", (r) => r.rank], ["Vessel type", (r) => r.vessel_type], ["Minimum sea time", (r) => r.sea_time],
+  ["Mandatory / Preferred", (r) => r.sea_time_priority], ["Acceptable COC", (r) => r.coc.length],
+  ["US Visa requirement", (r) => r.us_visa], ["Joining date", (r) => r.joining === "Immediate" || r.date],
+];
+const firstMissing = (r, upTo) => STEPS.slice(0, upTo).findIndex(([, ok]) => !ok(r));
+
+// Locks a field until every earlier field in the sequence is filled; tapping it shows a gentle hint.
+const Step = ({ row, idx, i, onBlocked, children }) => {
+  const miss = firstMissing(row, idx);
+  const locked = miss !== -1;
+  return (
+    <div className="relative" data-testid={`req-${i}-step-${idx}`} data-locked={locked}>
+      <div className={locked ? "opacity-40 pointer-events-none select-none" : ""} aria-disabled={locked}>{children}</div>
+      {locked && (
+        <button type="button" aria-label={`Fill ${STEPS[miss][0]} first`} className="absolute inset-0 w-full cursor-not-allowed" onClick={() => onBlocked(STEPS[miss][0])} data-testid={`req-${i}-step-${idx}-locked`} />
+      )}
+    </div>
+  );
+};
+
 const Pills = ({ options, value, onPick, testPrefix }) => (
   <div className="flex flex-wrap gap-1.5">
     {options.map((o) => (
@@ -67,7 +88,12 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
   const [rows, setRows] = useState([newRow()]);
   const [busy, setBusy] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
-  const update = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const [hints, setHints] = useState({});
+  const blocked = (id, name) => setHints((h) => ({ ...h, [id]: name }));
+  const update = (id, patch) => {
+    setHints((h) => ({ ...h, [id]: "" }));
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
   const remove = (id) => setRows((rs) => rs.filter((r) => r.id !== id));
   const foldDone = (rs) => rs.map((r) => (rowDone(r) ? { ...r, collapsed: true } : r));
   const duplicate = (id) => setRows((rs) => {
@@ -120,17 +146,36 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
               <p className="text-sm text-[#F3F4F6] leading-relaxed" data-testid={`req-${i}-summary`}>{rowSummary(r)}</p>
             ) : (
             <>
-            <RankSelect value={r.rank} onChange={(v) => update(r.id, { rank: v })} options={cfg?.ranks} testId={`req-${i}-rank`} placeholder="Select rank (type to search)" placeholderClass={GUIDE} />
-            <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} triggerClass="data-[placeholder]:text-[#FF7A2E] data-[placeholder]:font-bold" />
-            <div className="text-xs font-bold text-[#FF7A2E]">Minimum sea time</div>
-            <Pills options={cfg?.sea_time || []} value={r.sea_time} onPick={(v) => update(r.id, { sea_time: v })} testPrefix={`req-${i}-seatime`} />
-            <Pills options={["Mandatory", "Preferred"]} value={r.sea_time_priority} onPick={(v) => update(r.id, { sea_time_priority: v })} testPrefix={`req-${i}-seatime-priority`} />
-            <div className="text-xs font-bold text-[#FF7A2E]">Acceptable COC</div>
-            <CocMultiSelect value={r.coc} onChange={(v) => update(r.id, { coc: v })} options={cfg?.coc_provider} testId={`req-${i}-coc`} placeholderClass={GUIDE} />
-            <div className="text-xs font-bold text-[#FF7A2E]">US Visa requirement</div>
-            <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
-            <div className="text-xs font-bold text-[#FF7A2E]">Joining date</div>
-            <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
+            <Step row={r} idx={0} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <RankSelect value={r.rank} onChange={(v) => update(r.id, { rank: v })} options={cfg?.ranks} testId={`req-${i}-rank`} placeholder="Select rank (type to search)" placeholderClass={GUIDE} />
+            </Step>
+            <Step row={r} idx={1} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} triggerClass="data-[placeholder]:text-[#FF7A2E] data-[placeholder]:font-bold" />
+            </Step>
+            <Step row={r} idx={2} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <div className="text-xs font-bold text-[#FF7A2E] mb-2">Minimum sea time</div>
+              <Pills options={cfg?.sea_time || []} value={r.sea_time} onPick={(v) => update(r.id, { sea_time: v })} testPrefix={`req-${i}-seatime`} />
+            </Step>
+            <Step row={r} idx={3} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <Pills options={["Mandatory", "Preferred"]} value={r.sea_time_priority} onPick={(v) => update(r.id, { sea_time_priority: v })} testPrefix={`req-${i}-seatime-priority`} />
+            </Step>
+            <Step row={r} idx={4} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <div className="text-xs font-bold text-[#FF7A2E] mb-2">Acceptable COC</div>
+              <CocMultiSelect value={r.coc} onChange={(v) => update(r.id, { coc: v })} options={cfg?.coc_provider} testId={`req-${i}-coc`} placeholderClass={GUIDE} />
+            </Step>
+            <Step row={r} idx={5} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <div className="text-xs font-bold text-[#FF7A2E] mb-2">US Visa requirement</div>
+              <Pills options={cfg?.us_visa_provider || []} value={r.us_visa} onPick={(v) => update(r.id, { us_visa: v })} testPrefix={`req-${i}-usvisa`} />
+            </Step>
+            <Step row={r} idx={6} i={i} onBlocked={(n) => blocked(r.id, n)}>
+              <div className="text-xs font-bold text-[#FF7A2E] mb-2">Joining date</div>
+              <JoiningPicker row={r} i={i} onChange={(p) => update(r.id, p)} />
+            </Step>
+            {hints[r.id] && (
+              <p className="text-xs font-semibold text-[#FFB020] bg-[#FFB020]/10 border border-[#FFB020]/30 rounded-lg px-3 py-2 animate-fade-up" data-testid={`req-${i}-sequence-hint`}>
+                Please fill {hints[r.id]} first, then you can continue.
+              </p>
+            )}
             {showErrors && rowMissing(r).length > 0 && (
               <p className="text-xs font-bold text-[#FF3B30]" data-testid={`req-${i}-missing`}>Missing: {rowMissing(r).join(", ")}</p>
             )}
