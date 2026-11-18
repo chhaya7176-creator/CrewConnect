@@ -631,6 +631,36 @@ def matches_requirement(seeker: dict, req: dict) -> bool:
     return True
 
 
+class MatchCountIn(BaseModel):
+    rank: str
+    vessel_type: str
+    sea_time: Optional[str] = ""
+    sea_time_priority: Optional[str] = "Mandatory"
+    coc: Optional[List[str]] = None
+    us_visa: Optional[str] = ""
+    availability: Optional[str] = ""
+
+
+@api_router.post("/provider/match-count")
+async def provider_match_count(body: MatchCountIn, user=Depends(get_current_user)):
+    """Live count of real seafarers matching the fields filled so far (no personal data returned)."""
+    q = {**ACTIVE_FILTER, "seed": {"$ne": True}, "rank": body.rank}
+    if body.vessel_type != "Any":
+        q["vessel_type"] = body.vessel_type
+    count = 0
+    async for s in db.seekers.find(q, {"_id": 0, "sea_time": 1, "coc": 1, "us_visa": 1, "availability": 1}):
+        if body.sea_time and body.sea_time_priority == "Mandatory" and sea_time_rank(s.get("sea_time")) < sea_time_rank(body.sea_time):
+            continue
+        if body.coc and "Any" not in body.coc and s.get("coc") not in body.coc:
+            continue
+        if body.us_visa == "Must Have" and s.get("us_visa") != "Valid":
+            continue
+        if body.availability and not _availability_ok(s.get("availability"), body.availability):
+            continue
+        count += 1
+    return {"count": count}
+
+
 def criteria_status(seeker: dict, req: dict) -> dict:
     coc_list = req.get("coc", [])
     return {

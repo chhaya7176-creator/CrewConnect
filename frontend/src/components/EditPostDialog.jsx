@@ -58,12 +58,14 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
 
   useEffect(() => {
     if (open && post) {
-      setForm({ ...post });
+      setForm(isCompany
+        ? { ...post, sea_time_priority: post.sea_time_priority || "Mandatory", coc_priority: post.coc_priority || "Mandatory" }
+        : { ...post });
       setCoc(Array.isArray(post.coc) ? post.coc : post.coc ? [post.coc] : []);
       setMode("edit");
       setSummary("");
     }
-  }, [open, post]);
+  }, [open, post]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const toggleCoc = (c) => setCoc((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
@@ -121,6 +123,20 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
     }
   };
 
+  // Progressive disclosure: each field appears only once every field before it is filled.
+  const order = isCompany
+    ? ["identity", "email", "rank", "vessel_type", "sea_time", "us_visa", "availability", "mobile", "coc", "sea_time_priority", "coc_priority", "extras"]
+    : ["name", "email", "rank", "vessel_type", "sea_time", "us_visa", "availability", "mobile", "coc"];
+  const filled = (k) => {
+    if (k === "identity") return String((form.is_rpsl === false ? form.company_name : form.rpsl_number) || "").trim();
+    if (k === "coc") return isCompany ? coc.length : coc[0] || form.coc;
+    if (k === "mobile" || k === "extras") return true;
+    if (k === "availability") return /^immediate/i.test(form.availability || "") || /^\d{2}\/\d{2}\/\d{4}$/.test(form.availability || "");
+    return String(form[k] || "").trim();
+  };
+  const firstGap = order.findIndex((k) => !filled(k));
+  const shown = (k) => firstGap === -1 || order.indexOf(k) <= firstGap;
+
   if (!post) return null;
   const cocOptions = isCompany ? cfg?.coc_provider : cfg?.coc_seeker;
   const visaOptions = isCompany ? cfg?.us_visa_provider : cfg?.us_visa_seeker;
@@ -137,7 +153,7 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
 
         {mode === "edit" && (
         <div className="grid sm:grid-cols-2 gap-4 pt-1">
-          {!isCompany ? (
+          {shown(isCompany ? "identity" : "name") && (!isCompany ? (
             <Fld label="Full name">
               <Input className="bg-black/30 border-white/10" value={form.name || ""} onChange={(e) => set("name", e.target.value)} data-testid="edit-name" />
             </Fld>
@@ -149,10 +165,12 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
             <Fld label="RPSL number (re-verified on save)">
               <Input className="bg-black/30 border-white/10 font-data" value={form.rpsl_number || ""} onChange={(e) => set("rpsl_number", e.target.value)} placeholder="e.g. RPSL-MUM-162077" data-testid="edit-rpsl-number" />
             </Fld>
-          )}
+          ))}
+          {shown("email") && (
           <Fld label="Email">
             <Input className="bg-black/30 border-white/10" value={form.email || ""} onChange={(e) => set("email", e.target.value)} data-testid="edit-email" />
           </Fld>
+          )}
           {isCompany && form.is_rpsl !== false && (
             <div className="sm:col-span-2">
               <Fld label="Company name (verified from RPSL)">
@@ -161,27 +179,40 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
             </div>
           )}
 
+          {shown("rank") && (
           <Fld label="Rank">
             <RankSelect value={form.rank} onChange={(v) => set("rank", v)} options={cfg?.ranks} testId="edit-rank" />
           </Fld>
+          )}
+          {shown("vessel_type") && (
           <Fld label="Vessel type">
             <VesselTypeSelect value={form.vessel_type} onChange={(v) => set("vessel_type", v)} groups={cfg?.vessel_type_groups} withAny={isCompany} testId="edit-vessel" optPrefix="edit-vessel-opt-" />
           </Fld>
+          )}
 
+          {shown("sea_time") && (
           <Fld label={isCompany ? "Min. sea time" : "Sea time"}>
             <Dropdown value={form.sea_time} onChange={(v) => set("sea_time", v)} options={cfg?.sea_time} testId="edit-sea-time" />
           </Fld>
+          )}
+          {shown("us_visa") && (
           <Fld label="US Visa">
             <Dropdown value={form.us_visa} onChange={(v) => set("us_visa", v)} options={visaOptions} testId="edit-visa" />
           </Fld>
+          )}
 
+          {shown("availability") && (
           <Fld label={isCompany ? "Joining date" : "Available from"}>
             <Input className="bg-black/30 border-white/10 font-data" value={form.availability || ""} onChange={(e) => set("availability", formatDateInput(e.target.value))} placeholder="dd/mm/yyyy" data-testid="edit-availability" />
           </Fld>
+          )}
+          {shown("mobile") && (
           <Fld label="Mobile (locked)">
             <Input disabled className="bg-black/20 border-white/10 font-data text-[#8A8F9E]" value={form.mobile || ""} data-testid="edit-mobile" />
           </Fld>
+          )}
 
+          {shown("coc") && (
           <div className="sm:col-span-2">
             <Fld label={isCompany ? "Acceptable COC (select all that apply)" : "COC"}>
               {isCompany ? (
@@ -203,21 +234,30 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
               )}
             </Fld>
           </div>
+          )}
 
           {isCompany && (
             <>
-              <Fld label="Sea time priority">
+              {shown("sea_time_priority") && (
+          <Fld label="Sea time priority">
                 <Dropdown value={form.sea_time_priority} onChange={(v) => set("sea_time_priority", v)} options={PRIORITIES} testId="edit-sea-time-priority" />
               </Fld>
-              <Fld label="COC priority">
+          )}
+              {shown("coc_priority") && (
+          <Fld label="COC priority">
                 <Dropdown value={form.coc_priority} onChange={(v) => set("coc_priority", v)} options={PRIORITIES} testId="edit-coc-priority" />
               </Fld>
-              <Fld label="Vessel name">
+          )}
+              {shown("extras") && (
+          <Fld label="Vessel name">
                 <Input className="bg-black/30 border-white/10" value={form.vessel_name || ""} onChange={(e) => set("vessel_name", e.target.value)} data-testid="edit-vessel-name" />
               </Fld>
-              <Fld label="Port">
+          )}
+              {shown("extras") && (
+          <Fld label="Port">
                 <Input className="bg-black/30 border-white/10" value={form.port || ""} onChange={(e) => set("port", e.target.value)} data-testid="edit-port" />
               </Fld>
+          )}
             </>
           )}
         </div>
@@ -243,7 +283,7 @@ export const EditPostDialog = ({ open, onOpenChange, post, isCompany, onSaved })
           {mode === "edit" ? (
             <>
               <Button variant="outline" className="rounded-full border-white/15 bg-transparent" onClick={() => onOpenChange(false)} data-testid="edit-cancel-btn">Cancel</Button>
-              <Button className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full" onClick={goToReview} data-testid="edit-review-btn">
+              <Button className="bg-[#FF5A00] hover:bg-[#E04F00] rounded-full" onClick={goToReview} disabled={firstGap !== -1} data-testid="edit-review-btn">
                 Review summary
               </Button>
             </>

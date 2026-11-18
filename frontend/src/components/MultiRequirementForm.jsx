@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Send, Copy, Pencil } from "lucide-react";
+import { Plus, Trash2, Send, Copy, Pencil, Users, Loader2 } from "lucide-react";
+import { api } from "@/lib/api";
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { CocMultiSelect } from "@/components/CocMultiSelect";
@@ -38,6 +39,33 @@ const Step = ({ row, idx, i, onBlocked, children }) => {
       {locked && (
         <button type="button" aria-label={`Fill ${STEPS[miss][0]} first`} className="absolute inset-0 w-full cursor-not-allowed" onClick={() => onBlocked(STEPS[miss][0])} data-testid={`req-${i}-step-${idx}-locked`} />
       )}
+    </div>
+  );
+};
+
+// Live count of real seafarers matching the fields filled so far (starts once Rank + Vessel are chosen).
+const MatchCount = ({ row, i }) => {
+  const [count, setCount] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const ready = row.rank && row.vessel_type;
+  const availability = row.joining === "Immediate" ? "Immediate" : toDMY(row.date);
+  const key = JSON.stringify([row.rank, row.vessel_type, row.sea_time, row.sea_time_priority, row.coc, row.us_visa, availability]);
+  useEffect(() => {
+    if (!ready) { setCount(null); return undefined; }
+    setLoading(true);
+    const t = setTimeout(() => {
+      api.post("/provider/match-count", {
+        rank: row.rank, vessel_type: row.vessel_type, sea_time: row.sea_time, sea_time_priority: row.sea_time_priority,
+        coc: row.coc, us_visa: row.us_visa, availability: row.us_visa ? availability : "",
+      }).then((r) => setCount(r.data.count)).catch(() => setCount(null)).finally(() => setLoading(false));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ready) return null;
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-[#25D366]/30 bg-[#25D366]/10 px-3 py-2 text-xs text-[#25D366] font-semibold" data-testid={`req-${i}-match-count`}>
+      {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Users className="w-3.5 h-3.5" />}
+      {count === null ? "Checking matching seafarers..." : `${count} matching seafarer${count === 1 ? "" : "s"} available right now`}
     </div>
   );
 };
@@ -152,6 +180,7 @@ export const MultiRequirementForm = ({ cfg, onSubmit }) => {
             <Step row={r} idx={1} i={i} onBlocked={(n) => blocked(r.id, n)}>
               <VesselTypeSelect value={r.vessel_type} onChange={(v) => update(r.id, { vessel_type: v })} groups={cfg?.vessel_type_groups} testId={`req-${i}-vessel`} optPrefix={`req-${i}-vessel-opt-`} triggerClass="data-[placeholder]:text-[#FF7A2E] data-[placeholder]:font-bold" />
             </Step>
+            <MatchCount row={r} i={i} />
             <Step row={r} idx={2} i={i} onBlocked={(n) => blocked(r.id, n)}>
               <div className="text-xs font-bold text-[#FF7A2E] mb-2">Minimum sea time</div>
               <Pills options={cfg?.sea_time || []} value={r.sea_time} onPick={(v) => update(r.id, { sea_time: v })} testPrefix={`req-${i}-seatime`} />
