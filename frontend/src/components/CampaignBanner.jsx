@@ -1,7 +1,13 @@
-import { MessageCircle, Megaphone } from "lucide-react";
+import { MessageCircle, Medal, Info, ArrowRight, Check } from "lucide-react";
 import { api } from "@/lib/api";
 
 const SHARE_TEXT = "Join me on CrewingConnect — the platform connecting seafarers with the right companies. Sign up free: https://crewingconnect.com";
+
+const PERKS = [
+  "Free CV visibility boost when companies search for your rank",
+  "Priority notifications when verified manning companies go live — others will need to pay ₹499, you won't",
+  "Your profile ready and waiting when employers arrive",
+];
 
 export const CampaignBanner = ({ onShared }) => {
   const share = () => {
@@ -10,21 +16,51 @@ export const CampaignBanner = ({ onShared }) => {
     api.post("/campaign/shared").catch(() => {});
   };
   return (
-    <div className="mb-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4" data-testid="campaign-banner">
-      <div className="flex items-start gap-3 flex-1">
-        <Megaphone className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
-        <p className="text-sm sm:text-base text-white font-semibold">
-          We are unlocking company contacts soon. Join us for free — just share CrewingConnect with your network!
+    <div className="mb-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 sm:p-6" data-testid="campaign-banner">
+      <h2 className="flex items-center gap-2 font-heading font-extrabold text-lg sm:text-xl text-white mb-1">
+        <Medal className="w-6 h-6 text-[#FFC233]" /> Become a Founding Crew Member
+      </h2>
+      <p className="text-sm text-[#d3dae4] mb-4">Be among the first 500 seafarers on CrewingConnect and claim your Founding Crew badge.</p>
+      <div className="text-xs font-bold uppercase tracking-wider text-[#25D366] mb-2">What you get</div>
+      <ul className="space-y-1.5 mb-4" data-testid="campaign-perks">
+        {PERKS.map((t) => (
+          <li key={t} className="flex items-start gap-2 text-sm text-white"><Check className="w-4 h-4 text-[#25D366] shrink-0 mt-0.5" />{t}</li>
+        ))}
+      </ul>
+      <p className="text-sm text-[#d3dae4] mb-2">Keep your qualifications, sea experience, and joining availability updated — so when companies join, you are the first they discover.</p>
+      <p className="text-sm text-[#d3dae4] mb-4">Upload all your documents — free of cost, ever ready to be forwarded.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-white flex-1">
+          <ArrowRight className="w-4 h-4 text-[#25D366] shrink-0" /> Share CrewingConnect with fellow seafarers and help us grow together.
         </p>
+        <button
+          type="button"
+          onClick={share}
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold px-5 h-11 transition-colors shrink-0"
+          data-testid="campaign-whatsapp-share-btn"
+        >
+          <MessageCircle className="w-4 h-4" /> Share on WhatsApp
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={share}
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold px-5 h-11 transition-colors shrink-0"
-        data-testid="campaign-whatsapp-share-btn"
-      >
-        <MessageCircle className="w-4 h-4" /> Share on WhatsApp
-      </button>
     </div>
   );
 };
+
+const INFO = [
+  "Registration is free for seafarers. CrewingConnect never charges for jobs or placements.",
+  "Employers are verified before accessing candidate data.",
+  "Your contact details are protected.",
+  "No job is guaranteed.",
+  "Report any suspicious contact through our official support channel.",
+];
+
+export const ImportantInfo = () => (
+  <div className="mb-6 rounded-2xl border border-[#3B9AC4]/40 bg-[#3B9AC4]/10 p-4 sm:p-5" data-testid="important-info">
+    <h3 className="flex items-center gap-2 font-heading font-bold text-base text-white mb-2">
+      <Info className="w-5 h-5 text-[#3B9AC4]" /> Important Information
+    </h3>
+    <ul className="space-y-1 list-disc pl-5 text-sm text-[#d3dae4]">
+      {INFO.map((t) => <li key={t}>{t}</li>)}
+    </ul>
+  </div>
+);

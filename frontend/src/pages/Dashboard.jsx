@@ -22,7 +22,7 @@ import { DataRights } from "@/components/DataRights";
 import { CompanyPlan } from "@/components/CompanyPlan";
 import { CrewPlanner } from "@/components/CrewPlanner";
 import { SHOW_BOOST } from "@/components/GetNoticedFaster";
-import { CampaignBanner } from "@/components/CampaignBanner";
+import { CampaignBanner, ImportantInfo } from "@/components/CampaignBanner";
 
 export default function Dashboard() {
   const { user, loading } = useAuth();
@@ -107,6 +107,7 @@ export default function Dashboard() {
         {seekerProfile && data && !data.campaign_shared && (
           <CampaignBanner onShared={() => setData((d) => ({ ...d, campaign_shared: true }))} />
         )}
+        {seekerProfile && <ImportantInfo />}
 
         {dual && <ViewSwitch view={activeView} onChange={setView} />}
 
