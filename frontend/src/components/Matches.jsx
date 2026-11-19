@@ -105,116 +105,6 @@ const NearMatches = ({ items, role }) => {
   );
 };
 
-const EligibilityGate = ({ referralCode, onEligible }) => {
-  const [elig, setElig] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const link = `${window.location.origin}/?ref=${referralCode || ""}`;
-
-  const load = () => api.get("/eligibility").then((r) => setElig(r.data)).catch(() => {});
-  useEffect(() => { load(); }, []);
-
-  const share = async (type) => {
-    try {
-      await api.post("/referral/share", { type });
-    } catch { /* ignore */ }
-    const text = `Join me on CrewingConnect — find shipping jobs & crew fast! ${link}`;
-    window.open(waLink("", text), "_blank");
-    load();
-  };
-
-  const claim = async () => {
-    setBusy(true);
-    try {
-      await api.post("/referral/claim");
-      toast.success("Free access unlocked — thanks for sharing! 🎉");
-      onEligible?.();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Share more to unlock");
-      load();
-    } finally { setBusy(false); }
-  };
-
-  const pay = async () => {
-    setBusy(true);
-    try {
-      await api.post("/register/pay");
-      toast.success("Registered! (₹100 paid — demo)");
-      onEligible?.();
-    } catch (e) {
-      toast.error(e.response?.data?.detail || "Payment failed");
-    } finally { setBusy(false); }
-  };
-
-  if (!elig) return null;
-  const g = elig.group_shares, c = elig.contact_shares;
-  const canClaim = g >= 2 || c >= 10;
-
-  return (
-    <div className="rounded-2xl border border-[#0066FF]/40 bg-gradient-to-br from-[#0066FF]/10 to-transparent p-5 sm:p-6 mb-6" data-testid="eligibility-gate">
-      <div className="flex items-center gap-2 mb-1">
-        <Lock className="w-4 h-4 text-[#FF5A00]" />
-        <h3 className="font-heading font-extrabold text-lg">Unlock company names & contacts</h3>
-      </div>
-      <p className="text-sm text-[#8A8F9E] mb-5">
-        You can browse all matching vacancies free. To reveal <b>company name & contact details</b>, simply share CrewingConnect — it's <b className="text-[#25D366]">free &amp; instant</b>.
-      </p>
-
-      <div className="max-w-2xl mx-auto">
-        {/* One-time registration — top, muted */}
-        <div className="rounded-xl border border-white/10 bg-black/20 p-4" data-testid="registration-section">
-          <div className="text-sm font-semibold mb-1">One-time Registration</div>
-          <div className="flex items-baseline gap-2 mb-1 flex-wrap">
-            <span className="text-2xl font-heading font-extrabold text-[#8A8F9E] line-through decoration-[#ef4444] decoration-2">₹100</span>
-            <span className="text-sm text-[#DFFF00] font-semibold">Skip it with a free share below ↓</span>
-          </div>
-          <p className="text-xs text-[#8A8F9E] mb-4">Prefer not to share? Pay once to unlock all company contacts.</p>
-          <Button variant="outline" className="w-full rounded-full border-white/15 bg-transparent hover:bg-white/5 gap-2" disabled={busy} onClick={pay} data-testid="pay-register-btn">
-            <IndianRupee className="w-4 h-4" /> Pay ₹100 &amp; register
-          </Button>
-        </div>
-
-        {/* OR divider */}
-        <div className="flex items-center gap-3 my-4">
-          <div className="h-px flex-1 bg-white/10" />
-          <span className="text-xs font-bold text-[#8A8F9E] uppercase tracking-[0.3em]">OR</span>
-          <div className="h-px flex-1 bg-white/10" />
-        </div>
-
-        {/* Share — highlighted & recommended */}
-        <div className="rounded-xl border-2 border-[#25D366]/60 bg-[#25D366]/5 p-4" data-testid="share-section">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <Gift className="w-5 h-5 text-[#25D366]" />
-            <span className="font-heading font-extrabold text-lg sm:text-xl text-[#25D366] drop-shadow-[0_0_10px_rgba(37,211,102,0.35)]">Simply Share for Free — Share &amp; Visibility</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#DFFF00] text-black font-bold">RECOMMENDED</span>
-          </div>
-          <p className="text-xs text-[#8A8F9E] mb-3">Share with <b>2 WhatsApp groups</b> or <b>10 contacts</b> — unlock instantly, <b className="text-[#25D366]">no payment</b>.</p>
-          <div className="flex gap-2 mb-3">
-            <div className="flex-1 text-center rounded-lg bg-black/30 border border-white/10 py-2">
-              <div className="font-data text-lg">{g}/2</div>
-              <div className="text-[10px] text-[#8A8F9E]">Groups</div>
-            </div>
-            <div className="flex-1 text-center rounded-lg bg-black/30 border border-white/10 py-2">
-              <div className="font-data text-lg">{c}/10</div>
-              <div className="text-[10px] text-[#8A8F9E]">Contacts</div>
-            </div>
-          </div>
-          <div className="flex gap-2 mb-2">
-            <Button size="sm" className="flex-1 bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-1 rounded-full" onClick={() => share("group")} data-testid="share-group-btn">
-              <Users className="w-3.5 h-3.5" /> Share to group
-            </Button>
-            <Button size="sm" variant="outline" className="flex-1 border-[#25D366]/40 bg-transparent hover:bg-[#25D366]/10 text-[#25D366] gap-1 rounded-full" onClick={() => share("contact")} data-testid="share-contact-btn">
-              <Share2 className="w-3.5 h-3.5" /> Send to contact
-            </Button>
-          </div>
-          <Button className="w-full rounded-full gap-2 bg-[#FF5A00] hover:bg-[#E04F00] disabled:bg-white/10 disabled:text-[#c9cdd6] disabled:opacity-100" disabled={!canClaim || busy} onClick={claim} data-testid="claim-free-btn">
-            <CheckCircle2 className="w-4 h-4" /> {canClaim ? "Claim free access" : "Share more to unlock"}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const CompanyAlerts = () => {
   const [data, setData] = useState(null);
   useEffect(() => { api.get("/wa-alerts").then((r) => setData(r.data)).catch(() => {}); }, []);
@@ -423,8 +313,7 @@ export const Matches = ({ browse = false, companyId = null, view = "", onChange 
     );
   }
 
-  // Seeker view — matching vacancies (company name/contact gated)
-  const eligible = res.eligible;
+  // Seeker view — matching vacancies (company name & contact always free for seafarers)
   return (
     <div data-testid="matches-seeker">
       {alerts}
@@ -439,11 +328,9 @@ export const Matches = ({ browse = false, companyId = null, view = "", onChange 
         </div>
       )}
       {!res.company_filter && <GetNoticedFaster referralCode={res.profile?.referral_code} onUnlocked={load} />}
-      {eligible && (
-        <div className="mb-6 flex items-center gap-2 text-sm text-[#25D366] rounded-xl border border-[#25D366]/30 bg-[#25D366]/5 px-4 py-3" data-testid="eligible-banner">
-          <CheckCircle2 className="w-4 h-4" /> Company names &amp; contacts are unlocked. Tap WhatsApp to reach out directly.
-        </div>
-      )}
+      <div className="mb-6 flex items-center gap-2 text-sm text-[#25D366] rounded-xl border border-[#25D366]/30 bg-[#25D366]/5 px-4 py-3" data-testid="eligible-banner">
+        <CheckCircle2 className="w-4 h-4" /> Company names &amp; contacts are always free. Tap WhatsApp to reach out directly.
+      </div>
       {!res.matches.length ? (
         res.near_matches?.length
           ? <NearMatches items={res.near_matches} role="seeker" />
@@ -458,7 +345,7 @@ export const Matches = ({ browse = false, companyId = null, view = "", onChange 
                     <Building2 className="w-4 h-4 text-[#0066FF]" />
                   </div>
                   <div>
-                    <div className={`font-heading font-bold leading-tight ${!eligible ? "text-[#8A8F9E]" : ""}`}>{p.company_name}</div>
+                    <div className="font-heading font-bold leading-tight">{p.company_name}</div>
                     <div className="text-xs text-[#8A8F9E]">{p.rank}</div>
                     {p.is_rpsl === false && (
                       <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/40 font-semibold" data-testid={`non-rpsl-badge-${p.id}`}>Non-RPSL Company</span>
@@ -476,19 +363,13 @@ export const Matches = ({ browse = false, companyId = null, view = "", onChange 
                 <Field label="US Visa" value={p.us_visa} />
                 <Field label="Joining" value={p.availability} />
               </div>
-              {eligible ? (
-                <Button
+              <Button
                   className="w-full mt-4 bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-2 rounded-full"
                   onClick={() => window.open(waLink(p.company_mobile, `Hi, I found your ${p.rank} vacancy on CrewingConnect and I'd like to apply.`), "_blank")}
                   data-testid={`seeker-whatsapp-${p.id}`}
                 >
                   <MessageCircle className="w-4 h-4" /> Contact {p.company_name} on WhatsApp
                 </Button>
-              ) : (
-                <div className="mt-4 flex items-center gap-2 text-xs text-[#FF5A00]">
-                  <Lock className="w-3.5 h-3.5" /> Company name &amp; contact locked
-                </div>
-              )}
             </div>
           ))}
         </div>

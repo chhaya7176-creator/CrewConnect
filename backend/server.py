@@ -757,10 +757,6 @@ def redact_seeker(seeker: dict, unlocked: bool) -> dict:
     return out
 
 
-def is_eligible(user: dict) -> bool:
-    return bool(user.get("reg_paid") or user.get("ref_completed"))
-
-
 # ---------------- WhatsApp (Twilio) company alerts ----------------
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
@@ -1109,7 +1105,7 @@ async def get_matches(view: str = Query(""), user=Depends(get_current_user)):
         result["requirement"] = provider
     elif seeker:
         result["role"] = "seeker"
-        elig = is_eligible(user)
+        elig = True  # company contacts are always free for seafarers
         result["eligible"] = elig
         providers = await db.providers.find(ACTIVE_FILTER, {"_id": 0}).to_list(2000)
         scored = []
@@ -1241,7 +1237,7 @@ async def browse_all(company: str = Query(None), view: str = Query(""), user=Dep
         result["requirement"] = provider
     else:
         result["role"] = "seeker"
-        elig = is_eligible(user)
+        elig = True  # company contacts are always free for seafarers
         result["eligible"] = elig
         q = dict(ACTIVE_FILTER)
         if company:
@@ -1624,11 +1620,11 @@ async def boost_profile(user=Depends(get_current_user)):
     if not seeker:
         raise HTTPException(status_code=404, detail="No profile to boost")
     await db.seekers.update_one({"id": seeker["id"]}, {"$set": {"boosted": True}})
-    await db.payments.insert_one({"user_id": user["id"], "type": "boost", "amount": 100,
+    await db.payments.insert_one({"user_id": user["id"], "type": "boost", "amount": 499,
                                   "at": datetime.now(timezone.utc).isoformat()})
     fresh = await db.seekers.find_one({"id": seeker["id"]}, {"_id": 0})
     await notify_companies_of_seeker(fresh)
-    return {"success": True, "amount": 100, "boosted": True}
+    return {"success": True, "amount": 499, "boosted": True}
 
 
 # ---------------- Seeker eligibility (view company contacts) ----------------
@@ -1668,18 +1664,6 @@ async def referral_claim(user=Depends(get_current_user)):
         await db.seekers.update_many({"user_id": user["id"]}, {"$set": {"boosted": True}})
         return {"success": True, "ref_completed": True}
     raise HTTPException(status_code=400, detail=f"Share with 2 groups OR 20 contacts first. Progress: {g}/2 groups, {c}/20 contacts.")
-
-
-@api_router.post("/register/pay")
-async def register_pay(user=Depends(get_current_user)):
-    _block_mock_in_production()
-    u = await db.users.find_one({"id": user["id"]}, {"_id": 0}) or {}
-    if u.get("reg_paid"):
-        return {"success": True, "amount": 100, "reg_paid": True, "already": True}
-    await db.users.update_one({"id": user["id"]}, {"$set": {"reg_paid": True}})
-    await db.payments.insert_one({"user_id": user["id"], "type": "registration", "amount": 100,
-                                  "at": datetime.now(timezone.utc).isoformat()})
-    return {"success": True, "amount": 100, "reg_paid": True}
 
 
 @api_router.post("/get-noticed/pay")

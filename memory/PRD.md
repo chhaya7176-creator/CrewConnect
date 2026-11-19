@@ -33,7 +33,7 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Tested: 15/15 backend pass, 100% frontend E2E pass.
 
 ## Fixes (2026-06)
-- **Merged visibility offer (BOTH screens)**: The seafarer share-or-pay is now ONE stacked box on the Matches gate AND the chat post-submit panel — "One-time Registration for Visibility" (₹100 struck-through) on top → "OR" → bold bright-green "Simply Share for Free — Share & Visibility" (RECOMMENDED) with WhatsApp share. Nudges sharing over paying. Verified via testing agent (iteration_9 gate, iteration_10 chat panel).
+- **Merged visibility offer (BOTH screens)**: The seafarer share-or-pay is now ONE stacked box on the Matches gate AND the chat post-submit panel — "One-time Registration for Visibility" on top → "OR" → bold bright-green "Simply Share for Free — Share & Visibility" (RECOMMENDED) with WhatsApp share. Nudges sharing over paying. Verified via testing agent (iteration_9 gate, iteration_10 chat panel).
 - **Landing background**: brighter sunlit aerial container-ship image (ship on right, open sea on left) + lightened overlay.
 - **WhatsApp link country code**: `waLink` prepends `91` when a bare 10-digit number has no country code (fixed "number not on WhatsApp").
 - **Free unlocks + paid tier**: first 10 crew unlocks FREE, then ₹49.
@@ -45,8 +45,8 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - **Mobile normalization** (last-10-digit key) — one phone = one account.
 
 ## Fixes (2026-06)
-- **Get Noticed Faster (₹499)** — seafarer premium upgrade replacing the old ₹100 everywhere (chat done-panel, Matches gate, Dashboard button). Unlock via ₹499 MOCK pay (Stripe claimable sandbox NOT available for India → mock now; wire Razorpay/Indian Stripe later) OR share to 2 WhatsApp groups / 20 contacts (prominent pulsing CTA, auto-unlocks at target). When unlocked: profile marked promoted (boosted) + shows "companies your profile was shared with" (matching companies). New confirmation on submit: "Your details are now live...". Endpoints: POST /get-noticed/pay, GET /promoted-companies, POST /referral/claim (2 groups OR 20 contacts). Component: `GetNoticedFaster.jsx`. Verified 100% (iteration_12).
-- Removed ₹100 from all seafarer-facing UI incl. homepage HOW-IT-WORKS copy. cfg-race guard on chat role buttons.
+- **Get Noticed Faster (₹499)** — seafarer premium upgrade (chat done-panel, Matches gate, Dashboard button). Unlock via ₹499 MOCK pay (Stripe claimable sandbox NOT available for India → mock now; wire Razorpay/Indian Stripe later) OR share to 2 WhatsApp groups / 20 contacts (prominent pulsing CTA, auto-unlocks at target). When unlocked: profile marked promoted (boosted) + shows "companies your profile was shared with" (matching companies). New confirmation on submit: "Your details are now live...". Endpoints: POST /get-noticed/pay, GET /promoted-companies, POST /referral/claim (2 groups OR 20 contacts). Component: `GetNoticedFaster.jsx`. Verified 100% (iteration_12).
+- Removed the old registration fee from all seafarer-facing UI incl. homepage HOW-IT-WORKS copy. cfg-race guard on chat role buttons.
 - **Merged visibility offer** (prior), brighter ship background, WhatsApp country-code fix, first-10-free-then-₹49 company unlocks, WhatsApp contact template.
 
 ## Fixes (2026-06) — Referral Sign-up Rewards + Progress Ring
@@ -233,3 +233,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - 2026-11: MultiRequirementForm sequential lock: Rank > Vessel > Sea time > Mandatory/Preferred > COC > US Visa > Joining date; locked fields dimmed, tap shows amber hint.
 - 2026-11: /api/provider/match-count (real non-seed seekers) + live MatchCount in MultiRequirementForm after Rank+Vessel. EditPostDialog progressive disclosure (seeker & company): fields appear only after previous filled; Review disabled until complete.
 - 2026-11: Dashboard role separation: seafarer view shows Profile completion/Documents/Availability status/Available to join stats, no CompanyPlan/FreeLaunch/CV unlocks/company payments/requirements; dual accounts get Seafarer/Company view switch (default user.role or company); /matches & /browse accept ?view=seeker|provider.
+- 2026-11: Seafarers ALWAYS see matching company name/contact free (no lock/pay/share gate); removed /register/pay + EligibilityGate; boost mock amount 499. ₹499 boost (GetNoticedFaster, /eligibility) unchanged. Company-side CV unlock untouched.
