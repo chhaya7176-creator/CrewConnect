@@ -365,7 +365,7 @@ export const Matches = ({ browse = false, companyId = null, view = "", onChange 
               </div>
               <Button
                   className="w-full mt-4 bg-[#25D366] hover:bg-[#1da851] text-black font-semibold gap-2 rounded-full"
-                  onClick={() => window.open(waLink(p.company_mobile, `Hi, I found your ${p.rank} vacancy on CrewingConnect and I'd like to apply.`), "_blank")}
+                  onClick={() => window.open(waLink(p.company_mobile, `Hi, I found your vacancy on CrewingConnect. I am ${[res.profile?.name, res.profile?.rank].filter(Boolean).join(", ") || "a seafarer"}. Please connect with me on CrewingConnect: ${window.location.origin}`), "_blank")}
                   data-testid={`seeker-whatsapp-${p.id}`}
                 >
                   <MessageCircle className="w-4 h-4" /> Contact {p.company_name} on WhatsApp

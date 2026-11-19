@@ -1239,6 +1239,7 @@ async def browse_all(company: str = Query(None), view: str = Query(""), user=Dep
         result["role"] = "seeker"
         elig = True  # company contacts are always free for seafarers
         result["eligible"] = elig
+        result["profile"] = seeker
         q = dict(ACTIVE_FILTER)
         if company:
             q["user_id"] = company
