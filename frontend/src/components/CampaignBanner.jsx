@@ -9,6 +9,17 @@ const PERKS = [
   "Your profile ready and waiting when employers arrive",
 ];
 
+const ShareButton = ({ onClick, testId }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold px-5 h-11 transition-colors shrink-0"
+    data-testid={testId}
+  >
+    <MessageCircle className="w-4 h-4" /> Share on WhatsApp
+  </button>
+);
+
 export const CampaignBanner = ({ onShared }) => {
   const share = () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`, "_blank");
@@ -17,6 +28,12 @@ export const CampaignBanner = ({ onShared }) => {
   };
   return (
     <div className="mb-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 sm:p-6" data-testid="campaign-banner">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5 pb-5 border-b border-[#25D366]/25">
+        <p className="text-sm sm:text-base font-semibold text-white flex-1" data-testid="campaign-top-line">
+          Become a founding member simply by adding your friends — just forward to your seafarers group.
+        </p>
+        <ShareButton onClick={share} testId="campaign-whatsapp-share-top-btn" />
+      </div>
       <h2 className="flex items-center gap-2 font-heading font-extrabold text-lg sm:text-xl text-white mb-1">
         <Medal className="w-6 h-6 text-[#FFC233]" /> Become a Founding Crew Member
       </h2>
@@ -33,14 +50,7 @@ export const CampaignBanner = ({ onShared }) => {
         <p className="flex items-center gap-2 text-sm font-semibold text-white flex-1">
           <ArrowRight className="w-4 h-4 text-[#25D366] shrink-0" /> Share CrewingConnect with fellow seafarers and help us grow together.
         </p>
-        <button
-          type="button"
-          onClick={share}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1da851] text-black font-bold px-5 h-11 transition-colors shrink-0"
-          data-testid="campaign-whatsapp-share-btn"
-        >
-          <MessageCircle className="w-4 h-4" /> Share on WhatsApp
-        </button>
+        <ShareButton onClick={share} testId="campaign-whatsapp-share-btn" />
       </div>
     </div>
   );
