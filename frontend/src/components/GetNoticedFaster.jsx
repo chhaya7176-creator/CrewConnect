@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Rocket, Gift, Users, Share2, CheckCircle2, IndianRupee, Building2 } from "lucide-react";
 import { ShareProgressRing } from "@/components/ShareProgressRing";
 
-export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
+const GetNoticedFasterPanel = ({ referralCode, onUnlocked }) => {
   const [elig, setElig] = useState(null);
   const [companies, setCompanies] = useState([]);
   const strike = useStrikePrices();
@@ -137,3 +137,8 @@ export const GetNoticedFaster = ({ referralCode, onUnlocked }) => {
     </div>
   );
 };
+
+// ₹499 Boost is hidden for now; flip to true to show it again.
+export const SHOW_BOOST = false;
+
+export const GetNoticedFaster = (props) => (SHOW_BOOST ? <GetNoticedFasterPanel {...props} /> : null);

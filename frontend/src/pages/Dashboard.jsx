@@ -21,6 +21,8 @@ import { EditPostDialog } from "@/components/EditPostDialog";
 import { DataRights } from "@/components/DataRights";
 import { CompanyPlan } from "@/components/CompanyPlan";
 import { CrewPlanner } from "@/components/CrewPlanner";
+import { SHOW_BOOST } from "@/components/GetNoticedFaster";
+import { CampaignBanner } from "@/components/CampaignBanner";
 
 export default function Dashboard() {
   const { user, loading } = useAuth();
@@ -88,7 +90,7 @@ export default function Dashboard() {
             </h1>
             <div className="text-sm text-[#8A8F9E] font-data mt-1">{user?.mobile}</div>
           </div>
-          {seekerProfile && (
+          {seekerProfile && SHOW_BOOST && (
             <Button
               onClick={boost}
               className="bg-[#DFFF00] hover:bg-[#c8e600] text-black font-semibold rounded-full gap-2 hover:-translate-y-0.5 transition-transform"
@@ -101,6 +103,10 @@ export default function Dashboard() {
             </Button>
           )}
         </div>
+
+        {seekerProfile && data && !data.campaign_shared && (
+          <CampaignBanner onShared={() => setData((d) => ({ ...d, campaign_shared: true }))} />
+        )}
 
         {dual && <ViewSwitch view={activeView} onChange={setView} />}
 

@@ -1708,7 +1708,15 @@ async def dashboard(user=Depends(get_current_user)):
         "documents_count": docs_count,
         "wa_alerts": wa,
         "crew_needs": crew_needs,
+        "campaign_shared": bool(user.get("campaign_shared")),
     }
+
+
+@api_router.post("/campaign/shared")
+async def campaign_shared(user=Depends(get_current_user)):
+    await db.users.update_one({"id": user["id"]}, {"$set": {
+        "campaign_shared": True, "campaign_shared_at": datetime.now(timezone.utc).isoformat()}})
+    return {"campaign_shared": True}
 
 
 @api_router.get("/wa-alerts")
