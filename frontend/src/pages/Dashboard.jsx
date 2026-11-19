@@ -30,7 +30,10 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [loginOpen, setLoginOpen] = useState(false);
   const [data, setData] = useState(null);
-  const [view, setView] = useState("");
+  const [view, setView] = useState(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    return v === "seeker" || v === "provider" ? v : "";
+  });
 
   const loadDashboard = async () => {
     try {
@@ -70,7 +73,8 @@ export default function Dashboard() {
   const lastProvider = data?.provider_requirements?.[data.provider_requirements.length - 1];
   const dual = !!lastSeeker && !!lastProvider;
   // Seafarer and company views are fully separate; dual accounts switch between them.
-  const activeView = view || (dual ? (user?.role === "seeker" ? "seeker" : "provider") : lastProvider ? "provider" : "seeker");
+  const viewOk = (view === "seeker" && lastSeeker) || (view === "provider" && lastProvider);
+  const activeView = viewOk ? view : (dual ? (user?.role === "seeker" ? "seeker" : "provider") : lastProvider ? "provider" : "seeker");
   const providerReq = activeView === "provider" ? lastProvider : null;
   const seekerProfile = activeView === "seeker" ? lastSeeker : null;
   const viewParam = dual ? activeView : "";

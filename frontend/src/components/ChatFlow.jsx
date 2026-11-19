@@ -78,6 +78,8 @@ export const ChatFlow = ({ onActiveChange }) => {
   const [done, setDone] = useState(null);
   useEffect(() => { onActiveChange?.(!!role && !done); }, [role, done]); // eslint-disable-line react-hooks/exhaustive-deps
   const goHome = () => window.location.assign("/");
+  // After registration, open only the dashboard for the role just registered.
+  const dashPath = role === "provider" ? "/dashboard?view=provider" : "/dashboard?view=seeker";
   const scrollRef = useRef(null);
   const cvInputRef = useRef(null);
   const [cvUploading, setCvUploading] = useState(false);
@@ -415,7 +417,7 @@ export const ChatFlow = ({ onActiveChange }) => {
       addUser(`Submitted ${n} requirement${n === 1 ? "" : "s"} ✓`);
       if (returningRef.current) {
         toast.success(`${n} requirement${n === 1 ? " was" : "s were"} submitted successfully`);
-        navigate("/dashboard");
+        navigate(dashPath);
         return;
       }
       setDone({ link: `${window.location.origin}/?ref=${res.data.referral_code}`, referral: res.data.referral_code });
@@ -433,7 +435,7 @@ export const ChatFlow = ({ onActiveChange }) => {
       const res = await api.post(endpoint, payload);
       if (returningRef.current) {
         toast.success(role === "seeker" ? "Your profile was submitted successfully" : "Your requirement was submitted successfully");
-        navigate("/dashboard");
+        navigate(dashPath);
         return;
       }
       const link = `${window.location.origin}/?ref=${res.data.referral_code}`;
@@ -454,11 +456,11 @@ export const ChatFlow = ({ onActiveChange }) => {
       return (
         <div className="space-y-3" data-testid="chat-done-panel">
           {role === "seeker" && (
-            <GetNoticedFaster referralCode={done.referral} onUnlocked={() => navigate("/dashboard")} />
+            <GetNoticedFaster referralCode={done.referral} onUnlocked={() => navigate(dashPath)} />
           )}
           <Button
             className="w-full bg-[#FF5A00] hover:bg-[#E04F00] rounded-full gap-2"
-            onClick={() => navigate("/dashboard")}
+            onClick={() => navigate(dashPath)}
             data-testid="goto-dashboard-btn"
           >
             <LayoutDashboard className="w-4 h-4" /> Go to my Dashboard

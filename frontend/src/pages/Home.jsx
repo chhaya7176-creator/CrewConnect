@@ -29,7 +29,7 @@ export default function Home() {
     <div className="min-h-screen relative">
       <div className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url(${SEA_BG})` }} />
       <div className="fixed inset-0 z-0" style={{ background: "linear-gradient(180deg, rgba(8,12,22,0.06) 0%, rgba(6,11,20,0.26) 52%, rgba(3,8,16,0.72) 100%)" }} />
-      <Navbar onLogin={() => setLoginOpen(true)} loginDisabled={registering} />
+      <Navbar onLogin={() => setLoginOpen(true)} loginDisabled={registering} hideHome={registering} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
       <div className="relative z-10 max-w-[1600px] mx-auto px-5 sm:px-8 pt-3" data-testid="home-promo-banner">
         <div className="rounded-xl border border-[#FF5A00]/50 bg-black/45 backdrop-blur-sm px-5 py-3 space-y-1 text-center">
