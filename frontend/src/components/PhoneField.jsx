@@ -1,40 +1,38 @@
-import { useEffect, useState } from "react";
-import PhoneInput from "react-phone-number-input";
+import { useState } from "react";
+import PhoneInput, { getCountryCallingCode } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import "./phone-field.css";
-import { detectCountry } from "@/lib/detectCountry";
 
-// International phone input with auto country/dial-code detection.
-// Renders immediately with a sensible default (cached country or India) and
-// upgrades to the detected country once available — so a slow/blackholed
-// geolocation lookup can never block sign-in. Emits E.164 (e.g. +919930867220).
+const MAX_DIGITS = 10;
+
+// International phone input. India (+91) is the default; users can pick another country.
+// Never accepts more than 10 digits after the country code. Emits E.164 (e.g. +919930867220).
 export const PhoneField = ({ value, onChange, onEnter, testId = "phone-input" }) => {
-  const [country, setCountry] = useState(() => {
-    const s = localStorage.getItem("mc_country");
-    return s && /^[A-Z]{2}$/.test(s) ? s : "IN";
-  });
+  const [country, setCountry] = useState("IN");
 
-  useEffect(() => {
-    let mounted = true;
-    detectCountry().then((c) => {
-      // only auto-switch before the user has typed anything
-      if (mounted && c && !value) setCountry(c);
-    });
-    return () => { mounted = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const handleChange = (v) => {
+    if (v) {
+      let cc = "";
+      try { cc = country ? getCountryCallingCode(country) : ""; } catch { cc = ""; }
+      const digits = v.replace(/\D/g, "");
+      const national = cc && digits.startsWith(cc) ? digits.slice(cc.length) : digits;
+      if (national.length > MAX_DIGITS) return;
+    }
+    onChange(v || "");
+  };
 
   return (
     <div className="mc-phone" data-testid={testId}>
       <PhoneInput
-        key={country}
         international
         countryCallingCodeEditable={false}
-        defaultCountry={country}
+        defaultCountry="IN"
+        onCountryChange={(c) => setCountry(c || "IN")}
+        limitMaxLength
         value={value || undefined}
-        onChange={(v) => onChange(v || "")}
+        onChange={handleChange}
         onKeyDown={(e) => { if (e.key === "Enter" && onEnter) onEnter(); }}
-        numberInputProps={{ "data-testid": `${testId}-number` }}
+        numberInputProps={{ "data-testid": `${testId}-number`, inputMode: "numeric" }}
       />
     </div>
   );

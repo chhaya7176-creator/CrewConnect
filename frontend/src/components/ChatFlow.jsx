@@ -13,7 +13,7 @@ import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { MultiRequirementForm } from "@/components/MultiRequirementForm";
 import { ResendOtp } from "@/components/ResendOtp";
 import { useAuth } from "@/context/AuthContext";
-import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2 } from "lucide-react";
+import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2, Home } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
 import { PhoneField } from "@/components/PhoneField";
 import { isValidPhoneNumber } from "react-phone-number-input";
@@ -58,7 +58,7 @@ const buildProviderSteps = (cfg) => [
   { key: "requirements", bot: "Now add your requirements — one row per position. Tap <b>Add Another</b> for more, then submit them all together.", type: "multireq" },
 ];
 
-export const ChatFlow = () => {
+export const ChatFlow = ({ onActiveChange }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const returningRef = useRef(false);
@@ -76,6 +76,8 @@ export const ChatFlow = () => {
   const [summary, setSummary] = useState("");
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [done, setDone] = useState(null);
+  useEffect(() => { onActiveChange?.(!!role && !done); }, [role, done]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goHome = () => window.location.assign("/");
   const scrollRef = useRef(null);
   const cvInputRef = useRef(null);
   const [cvUploading, setCvUploading] = useState(false);
@@ -574,20 +576,20 @@ export const ChatFlow = () => {
     if (step.type === "review") {
       return (
         <div className="space-y-3" data-testid="chat-review">
-          <div className="flex items-center gap-2 text-[#DFFF00] text-xs font-semibold">
+          <div className="flex items-center gap-2 text-[#FF7A2E] text-sm font-bold">
             <Sparkles className="w-4 h-4" /> AI-generated summary
           </div>
           <Textarea
-            className="bg-black/30 border-white/10 min-h-[110px] focus:ring-2 focus:ring-[#FF5A00]"
+            className="bg-black/60 border-[#FF7A2E]/60 min-h-[110px] text-[#FF9A52] font-semibold focus:ring-2 focus:ring-[#FF5A00]"
             value={loadingSummary ? "Generating your profile summary..." : summary}
             onChange={(e) => setSummary(e.target.value)}
             disabled={loadingSummary}
             data-testid="summary-textarea"
           />
           <div className="flex flex-wrap gap-2" data-testid="review-edit-chips">
-            <span className="w-full text-[11px] text-[#8A8F9E]">Tap any answer to correct it (Mobile &amp; Email are locked after OTP):</span>
+            <span className="w-full text-sm font-bold text-[#FF7A2E]">Tap any answer to correct it (Mobile &amp; Email are locked after OTP):</span>
             {flow.filter((f) => CHIP_KEYS.includes(f.key) && (form[f.key] ?? "") !== "").map((f) => (
-              <button key={f.key} onClick={() => editField(f.key)} className="text-xs bg-[#0066FF]/15 border border-[#0066FF]/40 text-[#4d94ff] rounded-full px-3 py-1 hover:bg-[#0066FF] hover:text-white transition-colors" data-testid={`edit-chip-${f.key}`}>
+              <button key={f.key} onClick={() => editField(f.key)} className="text-sm font-bold bg-black/60 border-2 border-[#FF7A2E] text-[#FF9A52] rounded-full px-3 py-1 hover:bg-[#FF5A00] hover:text-white transition-colors" data-testid={`edit-chip-${f.key}`}>
                 {chipLabel(f.key)}: {Array.isArray(form[f.key]) ? form[f.key].join(", ") : form[f.key]} ✎
               </button>
             ))}
@@ -695,6 +697,16 @@ export const ChatFlow = () => {
             <span className="w-1.5 h-1.5 rounded-full bg-[#25D366]" /> online
           </div>
         </div>
+        {role && (
+          <button
+            type="button"
+            onClick={goHome}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#FF7A2E] bg-black/40 px-3 py-1.5 text-xs font-bold text-[#FF7A2E] hover:bg-[#FF5A00] hover:text-white transition-colors"
+            data-testid="chat-home-btn"
+          >
+            <Home className="w-3.5 h-3.5" /> Back to Home
+          </button>
+        )}
       </div>
 
       {/* messages */}

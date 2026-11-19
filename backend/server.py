@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, UploadFile, File, Query, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, UploadFile, File, Query, Response, Request
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -189,13 +189,14 @@ US_VISA_PROVIDER = ["Must Have", "Preferred", "Not Required"]
 
 
 @api_router.get("/config")
-async def get_config():
+async def get_config(request: Request):
     pricing = await db.settings.find_one({"key": "pricing"}, {"_id": 0}) or {}
+    test = otp_test_mode(request)
     return {
         "strike_prices": pricing.get("strike_prices", True),
-        "otp_mode": "test" if OTP_TEST_MODE else ("msg91_widget" if msg91_enabled() else "server"),
-        "msg91_widget_id": MSG91_WIDGET_ID if msg91_enabled() and not OTP_TEST_MODE else None,
-        "msg91_token_auth": MSG91_WIDGET_TOKEN if msg91_enabled() and not OTP_TEST_MODE else None,
+        "otp_mode": "test" if test else ("msg91_widget" if msg91_enabled() else "server"),
+        "msg91_widget_id": MSG91_WIDGET_ID if msg91_enabled() and not test else None,
+        "msg91_token_auth": MSG91_WIDGET_TOKEN if msg91_enabled() and not test else None,
         "ranks": RANKS,
         "crew_planner_ranks": CREW_PLANNER_RANKS,
         "vessel_types": VESSEL_TYPES,
@@ -367,12 +368,13 @@ async def require_admin(user=Depends(get_current_user)):
 
 # ---------------- Auth endpoints ----------------
 @api_router.post("/auth/request-otp")
-async def request_otp(req: OTPRequest):
+async def request_otp(req: OTPRequest, request: Request):
     digits = "".join(c for c in req.mobile if c.isdigit())
     if len(digits) < 10 or len(digits) > 15:
         raise HTTPException(status_code=400, detail="Mobile number must be 10–15 digits")
-    logger.info(f"request-otp mobile=***{digits[-4:]} test_mode={OTP_TEST_MODE} msg91={msg91_enabled()} prod={IS_PRODUCTION}")
-    if OTP_TEST_MODE:
+    test = otp_test_mode(request)
+    logger.info(f"request-otp mobile=***{digits[-4:]} test_mode={test} msg91={msg91_enabled()} prod={IS_PRODUCTION}")
+    if test:
         return {"success": True, "demo_otp": TEST_OTP, "message": "OTP sent (test mode)"}
     if msg91_enabled():
         raise HTTPException(status_code=400, detail="OTP is sent by the MSG91 widget. Please refresh and try again.")
@@ -417,9 +419,12 @@ async def attribute_referral(ref_code: str, new_user_id: str):
 
 
 @api_router.post("/auth/verify-otp")
-async def verify_otp(req: OTPVerify):
+async def verify_otp(req: OTPVerify, request: Request):
     key = mobile_key(req.mobile)
-    if OTP_TEST_MODE:
+    if _is_preview(request):
+        if not (req.otp or "").strip():  # preview only: any code is accepted
+            raise HTTPException(status_code=400, detail="Please enter the OTP")
+    elif OTP_TEST_MODE:
         if (req.otp or "").strip() != TEST_OTP:
             raise HTTPException(status_code=400, detail="Invalid OTP")
     elif msg91_enabled():
@@ -782,6 +787,19 @@ MSG91_WIDGET_ID = (os.environ.get("MSG91_WIDGET_ID") or "").strip()
 MSG91_WIDGET_TOKEN = (os.environ.get("MSG91_WIDGET_TOKEN") or "").strip()
 OTP_TEST_MODE = os.environ.get("OTP_TEST_MODE", "").lower() == "true" and not IS_PRODUCTION
 TEST_OTP = "123456"
+PREVIEW_HOST_SUFFIX = ".preview.emergentagent.com"
+PREVIEW_POD_SUFFIX = ".preview.emergentcf.cloud"
+
+
+def _is_preview(request: Request) -> bool:
+    # Preview pods only: both the routed pod host and the public host must be Emergent preview domains.
+    pod_host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+    public_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].split(":")[0].strip().lower()
+    return pod_host.endswith(PREVIEW_POD_SUFFIX) and public_host.endswith(PREVIEW_HOST_SUFFIX)
+
+
+def otp_test_mode(request: Request) -> bool:
+    return OTP_TEST_MODE or _is_preview(request)
 MSG91_VERIFY_TOKEN_URL = "https://control.msg91.com/api/v5/widget/verifyAccessToken"
 
 

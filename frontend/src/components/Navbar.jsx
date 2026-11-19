@@ -3,7 +3,7 @@ import { Anchor, Home, LayoutDashboard, LogOut, LogIn, ShieldCheck } from "lucid
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 
-export const Navbar = ({ onLogin }) => {
+export const Navbar = ({ onLogin, loginDisabled = false }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -66,8 +66,10 @@ export const Navbar = ({ onLogin }) => {
             </>
           ) : (
             <Button
-              className="bg-[#FF5A00] hover:bg-[#E04F00] text-white rounded-full gap-2 hover:-translate-y-0.5 transition-transform"
+              className="bg-[#FF5A00] hover:bg-[#E04F00] text-white rounded-full gap-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40"
               onClick={onLogin}
+              disabled={loginDisabled}
+              title={loginDisabled ? "Finish or leave registration first (use Back to Home)" : undefined}
               data-testid="nav-login-btn"
             >
               <LogIn className="w-4 h-4" /> Login

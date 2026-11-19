@@ -239,3 +239,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - 2026-11: Share banner reworded to "Become a Founding Crew Member" (first 500, perks); permanent ImportantInfo section below it on seafarer dashboard.
 - 2026-11: Founding Crew banner top line + second WhatsApp share button (same logic).
 - 2026-11: Founding Crew banner always visible; removed /api/campaign/shared + campaign_shared flag.
+- 2026-11: Preview-only OTP bypass: _is_preview() (Host *.preview.emergentcf.cloud AND X-Forwarded-Host *.preview.emergentagent.com) -> /config otp_mode=test, any OTP accepted, hint 123456. Chat "Back to Home" button; Login btn disabled during registration; LoginDialog Back to Home + change number; review screen orange text; PhoneField India default, 10-digit cap.
