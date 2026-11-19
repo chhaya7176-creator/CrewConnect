@@ -1,5 +1,4 @@
 import { MessageCircle, Medal, Info, ArrowRight, Check } from "lucide-react";
-import { api } from "@/lib/api";
 
 const SHARE_TEXT = "Join me on CrewingConnect — the platform connecting seafarers with the right companies. Sign up free: https://crewingconnect.com";
 
@@ -20,11 +19,9 @@ const ShareButton = ({ onClick, testId }) => (
   </button>
 );
 
-export const CampaignBanner = ({ onShared }) => {
+export const CampaignBanner = () => {
   const share = () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`, "_blank");
-    onShared();
-    api.post("/campaign/shared").catch(() => {});
   };
   return (
     <div className="mb-6 rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-4 sm:p-6" data-testid="campaign-banner">

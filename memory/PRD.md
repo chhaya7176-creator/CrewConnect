@@ -238,3 +238,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - 2026-11: Seafarer dashboard CampaignBanner (WhatsApp share, POST /api/campaign/shared sets users.campaign_shared, hidden permanently after). ₹499 Boost hidden via SHOW_BOOST=false in GetNoticedFaster.jsx (dashboard button, Matches, chat done panel).
 - 2026-11: Share banner reworded to "Become a Founding Crew Member" (first 500, perks); permanent ImportantInfo section below it on seafarer dashboard.
 - 2026-11: Founding Crew banner top line + second WhatsApp share button (same logic).
+- 2026-11: Founding Crew banner always visible; removed /api/campaign/shared + campaign_shared flag.

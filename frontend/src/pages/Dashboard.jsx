@@ -104,9 +104,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        {seekerProfile && data && !data.campaign_shared && (
-          <CampaignBanner onShared={() => setData((d) => ({ ...d, campaign_shared: true }))} />
-        )}
+        {seekerProfile && <CampaignBanner />}
         {seekerProfile && <ImportantInfo />}
 
         {dual && <ViewSwitch view={activeView} onChange={setView} />}
