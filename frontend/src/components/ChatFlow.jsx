@@ -31,9 +31,9 @@ const localSummary = (role, d = {}) => {
 };
 
 const buildSeekerSteps = (cfg) => [
-  { key: "rank", bot: "What is your professional rank?", type: "dropdown", options: cfg.ranks },
-  { key: "mobile", bot: "Pick your country and enter your mobile number for OTP verification.", type: "mobile", placeholder: "Mobile number" },
+  { key: "mobile", bot: "Let's start — pick your country and enter your mobile number for OTP verification.", type: "mobile", placeholder: "Mobile number" },
   { key: "otp", bot: "Enter the 6-digit OTP you received.", type: "otp" },
+  { key: "rank", bot: "What is your professional rank?", type: "dropdown", options: cfg.ranks },
   { key: "cv_upload", bot: "Great! Please upload your CV / biodata now — PDF, Word or a photo (even handwritten). This saves your profile right away, even if you stop midway. You can also skip and upload it later.", type: "upload", optional: true },
   { key: "vessel_type", bot: "Which vessel type do you prefer to work on?", type: "dropdown", options: cfg.vessel_types },
   { key: "sea_time", bot: "How much sea time do you have (in months)?", type: "quick", options: cfg.sea_time },
@@ -49,9 +49,9 @@ const buildSeekerSteps = (cfg) => [
 
 const buildProviderSteps = (cfg) => [
   { key: "mobile", bot: "Let's start — pick your country and enter your mobile number for OTP verification.", type: "mobile", placeholder: "Mobile number" },
+  { key: "otp", bot: "Enter the 6-digit OTP you received.", type: "otp" },
   { key: "is_rpsl", bot: "Are you an RPSL-valid company (licensed by DG Shipping)?", type: "dropdown", options: ["Yes", "No"] },
   { key: "rpsl_number", bot: "Enter your company's RPSL (Recruitment &amp; Placement Services Licence) number. We'll verify it against the DG Shipping approved list and fetch your company name.", type: "text", placeholder: "e.g. RPSL-MUM-162077" },
-  { key: "otp", bot: "Enter the 6-digit OTP you received.", type: "otp" },
   { key: "consent", bot: "We'll use your company &amp; requirement details <b>only</b> to match you with relevant seafarers and notify them. You can withdraw consent and request deletion anytime (see Privacy Policy). Do you consent?", type: "quick", options: ["Yes", "No"] },
   { key: "company_name", bot: "What is your company name?", type: "text", placeholder: "Company name" },
   { key: "email", bot: "Company email for candidate notifications?", type: "text", placeholder: "crewing@company.com" },
@@ -146,21 +146,16 @@ export const ChatFlow = ({ onActiveChange }) => {
     setIdx(idx - 1);
   };
 
-  // From the OTP step: go back to the mobile number question so the user can correct it.
+  // From the OTP step: re-ask only the mobile number, then send a fresh OTP. All other answers are kept.
   const changeMobile = () => {
     const mIdx = flow.findIndex((f) => f.type === "mobile");
     if (mIdx < 0 || done) return;
     setTyping(false);
-    setMessages((m) => {
-      const copy = [...m];
-      while (copy.length && copy[copy.length - 1].from === "bot") copy.pop(); // OTP prompts
-      if (copy.length && copy[copy.length - 1].from === "user") copy.pop();    // the mobile answer
-      return copy;
-    });
     setForm((f) => ({ ...f, mobile: "", otp: "" }));
     setOtpFailed(false);
     setInput("");
     setIdx(mIdx);
+    addBot("No problem — enter the correct mobile number and we'll send a fresh OTP.");
   };
 
   const genSummary = async (data) => {
@@ -347,7 +342,7 @@ export const ChatFlow = ({ onActiveChange }) => {
         const cleaned = flow.filter((f) => f.key !== "rpsl_number");
         setFlow(cleaned);
         addBot("Noted — your company will be listed as a Non-RPSL company.");
-        await requestOtp(cleaned, idx, nf.mobile);
+        advance(cleaned, idx);
       }
       return;
     }
