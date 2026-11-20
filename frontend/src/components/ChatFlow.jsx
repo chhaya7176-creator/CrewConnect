@@ -11,7 +11,7 @@ import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from 
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { MultiRequirementForm } from "@/components/MultiRequirementForm";
-import { ResendOtp } from "@/components/ResendOtp";
+import { OtpHelp } from "@/components/OtpHelp";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2, Home } from "lucide-react";
 import { formatDateInput } from "@/lib/formatDate";
@@ -144,6 +144,23 @@ export const ChatFlow = ({ onActiveChange }) => {
     setInput("");
     setMulti([]);
     setIdx(idx - 1);
+  };
+
+  // From the OTP step: go back to the mobile number question so the user can correct it.
+  const changeMobile = () => {
+    const mIdx = flow.findIndex((f) => f.type === "mobile");
+    if (mIdx < 0 || done) return;
+    setTyping(false);
+    setMessages((m) => {
+      const copy = [...m];
+      while (copy.length && copy[copy.length - 1].from === "bot") copy.pop(); // OTP prompts
+      if (copy.length && copy[copy.length - 1].from === "user") copy.pop();    // the mobile answer
+      return copy;
+    });
+    setForm((f) => ({ ...f, mobile: "", otp: "" }));
+    setOtpFailed(false);
+    setInput("");
+    setIdx(mIdx);
   };
 
   const genSummary = async (data) => {
@@ -679,7 +696,7 @@ export const ChatFlow = ({ onActiveChange }) => {
       </div>
       {isOtp && form.mobile && (
         <div className="mt-2">
-          <ResendOtp mobile={form.mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); addBot("📲 A new OTP has been sent. Please type the 6-digit code here."); }} testId="chat-resend-otp-btn" />
+          <OtpHelp mobile={form.mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); addBot("📲 A new OTP has been sent. Please type the 6-digit code here."); }} onChangeNumber={changeMobile} testId="chat-otp-help" />
         </div>
       )}
       </div>

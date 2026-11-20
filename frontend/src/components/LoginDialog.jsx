@@ -9,9 +9,9 @@ import { requestOtp, verifyOtp, otpError } from "@/lib/otp";
 import { useAuth } from "@/context/AuthContext";
 import { PhoneField } from "@/components/PhoneField";
 import { getRef } from "@/lib/referral";
-import { ShieldCheck, Home, ArrowLeft } from "lucide-react";
+import { ShieldCheck, Home } from "lucide-react";
 
-import { ResendOtp } from "@/components/ResendOtp";
+import { OtpHelp } from "@/components/OtpHelp";
 export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -117,11 +117,8 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
               {loading ? "Verifying..." : "Verify & Login"}
             </Button>
             <div className="text-center">
-              <ResendOtp mobile={mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); setOtp(""); }} testId="login-resend-otp-btn" />
+              <OtpHelp mobile={mobile} failed={otpFailed} onSent={() => { setOtpFailed(false); setOtp(""); }} onChangeNumber={changeNumber} testId="login-otp-help" />
             </div>
-            <button type="button" onClick={changeNumber} className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-bold text-[#FF7A2E] hover:text-white transition-colors" data-testid="login-change-number-btn">
-              <ArrowLeft className="w-4 h-4" /> Wrong number? Change it
-            </button>
           </div>
         )}
         <Button variant="outline" onClick={goHome} className="w-full rounded-full border-[#FF7A2E] text-[#FF7A2E] bg-transparent hover:bg-[#FF5A00] hover:text-white gap-2" data-testid="login-home-btn">
