@@ -1,6 +1,4 @@
-import { Clock, Mail, MessageCircle } from "lucide-react";
-
-const EMAIL = "support@crewingconnect.com";
+import { Clock, MessageCircle } from "lucide-react";
 
 const IconLink = ({ href, icon: Icon, label, color, testId }) => (
   <a
@@ -23,7 +21,6 @@ export const ContactSupport = () => (
     <p className="text-sm text-[#8A8F9E] mb-4">Questions or need help? Reach the CrewingConnect team directly.</p>
     <div className="flex items-center gap-4">
       <IconLink href="https://wa.me/917021486270" icon={MessageCircle} label="WhatsApp support" color="#25D366" testId="contact-support-whatsapp" />
-      <IconLink href={`mailto:${EMAIL}`} icon={Mail} label="Email support" color="#3B9AC4" testId="contact-support-email" />
     </div>
     <p className="flex items-center gap-1.5 text-xs text-[#8A8F9E] mt-3" data-testid="contact-support-hours">
       <Clock className="w-3.5 h-3.5" /> We typically reply within 24 hours
