@@ -259,3 +259,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Non-production (APP_ENV!=production): fixed OTP 123456, MSG91 never called; Razorpay only with rzp_test_ keys else mock. Removed host-based _is_preview
 - GET /api/admin/ai-usage parses CV_PROCESSED lines from /var/log/supervisor/backend*.log (30 days); Admin panel tab "Gemini Usage" (AiUsageReport.jsx)
 - NOTE: preview APP_ENV test slot currently = production; must be set to development for preview mode
+
+## 2026-11 Batch: payments counting, doc links, M1, M2, M5 (untested per user)
+- _do_unlock no longer inserts duplicate payment; dashboard/export/company_is_paying ignore status=created orders
+- /documents/{id}/download: 403 for non-owner (404 if missing); /cv/{id}/pdf owner or admin only
+- /browse & /matches: no seafarer profile -> empty + needs_profile
+- /unlock-cv and create-order cv_unlock: company (provider profile) only
+- /documents upload: allow pdf,jpg,jpeg,png,docx + magic-byte check; content type set by server

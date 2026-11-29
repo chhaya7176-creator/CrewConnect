@@ -90,6 +90,11 @@ MIME_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "txt": "text/plain",
 }
+# Allowed uploads and their file signatures (magic bytes).
+UPLOAD_SIGNATURES = {
+    "pdf": b"%PDF", "jpg": b"\xff\xd8\xff", "jpeg": b"\xff\xd8\xff",
+    "png": b"\x89PNG\r\n\x1a\n", "docx": b"PK\x03\x04",
+}
 
 
 def init_storage(force: bool = False):
@@ -1000,7 +1005,7 @@ async def company_is_paying(user_id: str) -> bool:
         return True
     if await db.unlocks.count_documents({"user_id": user_id}) > 0:
         return True
-    if await db.payments.count_documents({"user_id": user_id, "type": "cv_unlock"}) > 0:
+    if await db.payments.count_documents({"user_id": user_id, "type": "cv_unlock", "status": {"$ne": "created"}}) > 0:
         return True
     return False
 
@@ -1217,6 +1222,8 @@ async def get_matches(view: str = Query(""), user=Depends(get_current_user)):
                               "match_pct": pct, "match_reasons": m, "gaps": g} for pct, p, m, g in scored]
         result["near_matches"] = []
         result["profile"] = seeker
+    else:
+        result["needs_profile"] = True
     return result
 
 
@@ -1335,6 +1342,10 @@ async def browse_all(company: str = Query(None), view: str = Query(""), user=Dep
         result["requirement"] = provider
     else:
         result["role"] = "seeker"
+        if not seeker:
+            # No completed seafarer profile: never expose company contacts.
+            result["needs_profile"] = True
+            return result
         elig = True  # company contacts are always free for seafarers
         result["eligible"] = elig
         result["profile"] = seeker
@@ -1372,17 +1383,21 @@ async def _do_unlock(user_id: str, seeker_id: str, amount: int):
         {"$set": {"user_id": user_id, "seeker_id": seeker_id, "amount": amount, "at": now}},
         upsert=True,
     )
-    if amount:
-        await db.payments.insert_one({"user_id": user_id, "type": "cv_unlock", "amount": amount, "at": now})
     provider = await db.providers.find_one({"user_id": user_id}, {"_id": 0}, sort=[("created_at", -1)])
     if provider:
         await notify_company_of_boosted_matches(provider)
+
+
+async def _require_company(user_id: str):
+    if not await db.providers.find_one({"user_id": user_id}, {"_id": 1}):
+        raise HTTPException(status_code=403, detail="Only company accounts can unlock crew contacts")
 
 
 @api_router.post("/unlock-cv")
 async def unlock_cv(req: UnlockRequest, user=Depends(get_current_user)):
     """First 5 crew contacts are free (unlimited while subscribed); after that a ₹29 payment
     is required — the client runs the Razorpay flow, then completes the unlock via /pay/verify."""
+    await _require_company(user["id"])
     seeker = await db.seekers.find_one({"id": req.seeker_id}, {"_id": 0})
     if not seeker:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -1452,6 +1467,8 @@ def _block_mock_in_production():
 async def create_order(body: OrderIn, user=Depends(get_current_user)):
     if body.purpose not in ("cv_unlock", "subscription", "get_noticed"):
         raise HTTPException(status_code=400, detail="Invalid purpose")
+    if body.purpose == "cv_unlock":
+        await _require_company(user["id"])
     amount = _amount_for(body.purpose)
     now = datetime.now(timezone.utc).isoformat()
     if razorpay_enabled():
@@ -1806,7 +1823,7 @@ async def dashboard(user=Depends(get_current_user)):
     seekers = await db.seekers.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
     providers = await db.providers.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
     unlocks = await db.unlocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
-    payments = await db.payments.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
+    payments = await db.payments.find({"user_id": user["id"], "status": {"$ne": "created"}}, {"_id": 0}).to_list(100)
     docs_count = await db.documents.count_documents({"user_id": user["id"], "is_deleted": False})
     wa = await db.wa_alerts.find({"company_user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
     crew_needs = await db.crew_needs.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)
@@ -1864,7 +1881,7 @@ async def export_my_data(user=Depends(get_current_user)):
     providers = await db.providers.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
     documents = await db.documents.find({"user_id": user["id"], "is_deleted": False}, {"_id": 0, "data": 0}).to_list(200)
     unlocks = await db.unlocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
-    payments = await db.payments.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    payments = await db.payments.find({"user_id": user["id"], "status": {"$ne": "created"}}, {"_id": 0}).to_list(500)
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "account": {"mobile": u.get("mobile"), "role": u.get("role"), "dob": u.get("dob"),
@@ -1968,8 +1985,12 @@ async def documents_usage(user=Depends(get_current_user)):
 @api_router.post("/documents")
 async def upload_document(file: UploadFile = File(...), category: str = Query("Other"),
                           user=Depends(get_current_user)):
-    ext = file.filename.split(".")[-1].lower() if "." in file.filename else "bin"
+    ext = file.filename.split(".")[-1].lower() if "." in file.filename else ""
+    if ext not in UPLOAD_SIGNATURES:
+        raise HTTPException(status_code=400, detail="Only PDF, JPG, JPEG, PNG and DOCX files are allowed.")
     data = await file.read()
+    if not data.startswith(UPLOAD_SIGNATURES[ext]):
+        raise HTTPException(status_code=400, detail="This file's content doesn't match its type. Only PDF, JPG, JPEG, PNG and DOCX files are allowed.")
     size = len(data)
     if size > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Each file must be 5 MB or smaller. Please compress your document (PDF recommended).")
@@ -1983,7 +2004,7 @@ async def upload_document(file: UploadFile = File(...), category: str = Query("O
             detail=f"Storage limit of {limit_mb} MB reached. You have {remaining_mb:.1f} MB free.",
         )
     path = f"{APP_NAME}/uploads/{user['id']}/{uuid.uuid4()}.{ext}"
-    content_type = file.content_type or MIME_TYPES.get(ext, "application/octet-stream")
+    content_type = MIME_TYPES[ext]
     result = put_object(path, data, content_type)
     doc = {
         "id": str(uuid.uuid4()),
@@ -2022,8 +2043,10 @@ async def download_document(doc_id: str, authorization: Optional[str] = Header(N
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
     record = await db.documents.find_one({"id": doc_id, "is_deleted": False}, {"_id": 0})
-    if not record or record["user_id"] != payload["user_id"]:
+    if not record:
         raise HTTPException(status_code=404, detail="Document not found")
+    if record["user_id"] != payload["user_id"]:
+        raise HTTPException(status_code=403, detail="Not allowed")
     data, content_type = get_object(record["storage_path"])
     return Response(content=data, media_type=record.get("content_type", content_type),
                     headers={"Content-Disposition": f'inline; filename="{record["original_filename"]}"'})
