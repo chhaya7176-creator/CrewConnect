@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { LoginDialog } from "@/components/LoginDialog";
 import { CVEditor } from "@/components/CVEditor";
 import { CrewAvailability } from "@/components/CrewAvailability";
+import { AiUsageReport } from "@/components/AiUsageReport";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -135,6 +136,13 @@ export default function AdminPage() {
             >
               Deletion Requests ({deletion.length})
             </button>
+            <button
+              onClick={() => setView("ai-usage")}
+              className={`px-4 py-2 rounded-full text-sm border transition-colors ${view === "ai-usage" ? "bg-[#0066FF] border-[#0066FF] text-white" : "border-white/10 text-[#8A8F9E] hover:text-white"}`}
+              data-testid="admin-view-ai-usage"
+            >
+              Gemini Usage
+            </button>
           </div>
         )}
 
@@ -205,6 +213,7 @@ export default function AdminPage() {
             )}
 
             {view === "availability" && <CrewAvailability />}
+            {view === "ai-usage" && <AiUsageReport />}
 
             {view === "deletion" && (
               <div data-testid="admin-deletion-list">

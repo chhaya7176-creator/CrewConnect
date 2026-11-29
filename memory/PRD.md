@@ -252,3 +252,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - C3 MSG91 token must return matching >=10 digit number
 - C4 OTP limits: 5 requests/10min per number (otp_requests), 5 failed verifies then OTP invalidated (otp_attempts)
 - Backlog: M1-M5 from security review (company contacts scraping, unlock abuse, unauth /ai/summary, token in URL, upload allow-list)
+
+## 2026-11 Batch: CV timeout, summary auth, preview mode, Gemini usage report (untested per user)
+- llm_send gemini_timeout; CV parse uses 45s Gemini timeout then Emergent fallback
+- /api/ai/summary requires login
+- Non-production (APP_ENV!=production): fixed OTP 123456, MSG91 never called; Razorpay only with rzp_test_ keys else mock. Removed host-based _is_preview
+- GET /api/admin/ai-usage parses CV_PROCESSED lines from /var/log/supervisor/backend*.log (30 days); Admin panel tab "Gemini Usage" (AiUsageReport.jsx)
+- NOTE: preview APP_ENV test slot currently = production; must be set to development for preview mode

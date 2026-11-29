@@ -456,10 +456,7 @@ async def attribute_referral(ref_code: str, new_user_id: str):
 async def verify_otp(req: OTPVerify, request: Request):
     key = mobile_key(req.mobile)
     await _check_verify_attempts(key)
-    if _is_preview(request) and not IS_PRODUCTION:
-        if not (req.otp or "").strip():  # preview only: any code is accepted
-            raise HTTPException(status_code=400, detail="Please enter the OTP")
-    elif OTP_TEST_MODE:
+    if OTP_TEST_MODE:
         if (req.otp or "").strip() != TEST_OTP:
             await _record_failed_attempt(key)
             raise HTTPException(status_code=400, detail="Invalid OTP")
@@ -521,6 +518,7 @@ GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_ALERT_GAP = timedelta(hours=6)
 LLM_MODEL_USED = contextvars.ContextVar("llm_model_used", default="none")
+CV_GEMINI_TIMEOUT = 45
 
 
 async def _gemini_alert(reason: str):
@@ -541,19 +539,23 @@ async def _gemini_alert(reason: str):
         logger.error(f"Gemini alert email failed: {e}")
 
 
-async def llm_send(system: str, msg, timeout: Optional[float] = None) -> str:
+async def llm_send(system: str, msg, timeout: Optional[float] = None,
+                   gemini_timeout: Optional[float] = None) -> str:
     from emergentintegrations.llm.chat import LlmChat
 
-    async def run(key, provider, model):
+    async def run(key, provider, model, t):
         chat = LlmChat(api_key=key, session_id=str(uuid.uuid4()), system_message=system).with_model(provider, model)
         coro = chat.send_message(msg)
-        resp = await (asyncio.wait_for(coro, timeout=timeout) if timeout else coro)
+        resp = await (asyncio.wait_for(coro, timeout=t) if t else coro)
         return resp if isinstance(resp, str) else str(resp)
 
     if GEMINI_API_KEY:
         try:
             LLM_MODEL_USED.set(f"Gemini ({GEMINI_MODEL})")
-            return await run(GEMINI_API_KEY, "gemini", GEMINI_MODEL)
+            return await run(GEMINI_API_KEY, "gemini", GEMINI_MODEL, gemini_timeout or timeout)
+        except asyncio.TimeoutError:
+            logger.warning(f"Gemini timed out after {gemini_timeout or timeout}s, falling back to Emergent key")
+            await _gemini_alert("Gemini request timed out")
         except Exception as e:
             logger.warning(f"Gemini call failed, falling back to Emergent key: {e}")
             await _gemini_alert(f"Gemini request failed: {e}")
@@ -562,7 +564,7 @@ async def llm_send(system: str, msg, timeout: Optional[float] = None) -> str:
     if not EMERGENT_LLM_KEY:
         raise RuntimeError("No AI key available")
     LLM_MODEL_USED.set("Emergent fallback (gpt-5.4)")
-    return await run(EMERGENT_LLM_KEY, "openai", "gpt-5.4")
+    return await run(EMERGENT_LLM_KEY, "openai", "gpt-5.4", timeout)
 
 
 # ---------------- AI summary ----------------
@@ -602,7 +604,7 @@ def build_template_summary(role: str, d: dict) -> str:
 
 
 @api_router.post("/ai/summary")
-async def ai_summary(req: SummaryRequest):
+async def ai_summary(req: SummaryRequest, user=Depends(get_current_user)):
     summary = await generate_ai_summary(req.role, req.data)
     return {"summary": summary}
 
@@ -872,21 +874,12 @@ def otp_provider_enabled() -> bool:
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY")
 MSG91_WIDGET_ID = (os.environ.get("MSG91_WIDGET_ID") or "").strip()
 MSG91_WIDGET_TOKEN = (os.environ.get("MSG91_WIDGET_TOKEN") or "").strip()
-OTP_TEST_MODE = os.environ.get("OTP_TEST_MODE", "").lower() == "true" and not IS_PRODUCTION
+OTP_TEST_MODE = not IS_PRODUCTION  # preview/dev: fixed test OTP, MSG91 never called
 TEST_OTP = "123456"
-PREVIEW_HOST_SUFFIX = ".preview.emergentagent.com"
-PREVIEW_POD_SUFFIX = ".preview.emergentcf.cloud"
-
-
-def _is_preview(request: Request) -> bool:
-    # Preview pods only: both the routed pod host and the public host must be Emergent preview domains.
-    pod_host = (request.headers.get("host") or "").split(":")[0].strip().lower()
-    public_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].split(":")[0].strip().lower()
-    return not IS_PRODUCTION and pod_host.endswith(PREVIEW_POD_SUFFIX) and public_host.endswith(PREVIEW_HOST_SUFFIX)
 
 
 def otp_test_mode(request: Request) -> bool:
-    return OTP_TEST_MODE or _is_preview(request)
+    return OTP_TEST_MODE
 MSG91_VERIFY_TOKEN_URL = "https://control.msg91.com/api/v5/widget/verifyAccessToken"
 
 
@@ -1413,7 +1406,10 @@ RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET")
 
 
 def razorpay_enabled() -> bool:
-    return bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
+    # Non-production uses Razorpay only with test keys; otherwise mock orders.
+    if not (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET):
+        return False
+    return IS_PRODUCTION or RAZORPAY_KEY_ID.startswith("rzp_test_")
 
 
 def _rzp_client():
@@ -2119,7 +2115,7 @@ async def parse_cv_with_ai(text: Optional[str], image_b64: Optional[str]) -> dic
                           file_contents=[ImageContent(image_base64=image_b64)])
     else:
         msg = UserMessage(text="Extract this CV text into the JSON schema:\n\n" + (text or ""))
-    return _clean_json(await llm_send(CV_SYSTEM_PROMPT, msg))
+    return _clean_json(await llm_send(CV_SYSTEM_PROMPT, msg, gemini_timeout=CV_GEMINI_TIMEOUT))
 
 
 SEA_KEYS = ["company", "vessel_name", "vessel_type", "rank", "grt_bhp", "from_date", "to_date", "months"]
@@ -2263,6 +2259,53 @@ async def _store_cv(user_id: str, document_id: str, filename: str, data: dict, u
 def _log_cv_processing(user_id: str, status: str):
     logger.info(f"CV_PROCESSED timestamp={datetime.now(timezone.utc).isoformat()} seafarer_id={user_id} "
                 f"model={LLM_MODEL_USED.get()} status={status}")
+
+
+BACKEND_LOG_GLOB = "/var/log/supervisor/backend*.log*"
+CV_LOG_RE = re.compile(r"CV_PROCESSED timestamp=(\S+) seafarer_id=\S+ model=(.+?) status=(.+)$")
+
+
+def _read_cv_usage(days: int) -> list:
+    import glob
+    start = (datetime.now(timezone.utc) - timedelta(days=days - 1)).date()
+    stats, seen = {}, set()
+    for path in glob.glob(BACKEND_LOG_GLOB):
+        if path.endswith(".gz"):
+            continue
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "CV_PROCESSED" not in line:
+                    continue
+                m = CV_LOG_RE.search(line.strip())
+                if not m or m.group(0) in seen:
+                    continue
+                seen.add(m.group(0))
+                ts, model, status = m.groups()
+                try:
+                    day = datetime.fromisoformat(ts).date()
+                except ValueError:
+                    continue
+                if day < start:
+                    continue
+                d = stats.setdefault(day.isoformat(), {"date": day.isoformat(), "total": 0, "gemini": 0,
+                                                       "fallback": 0, "failed": 0})
+                d["total"] += 1
+                if status.startswith("failed"):
+                    d["failed"] += 1
+                elif model.startswith("Gemini"):
+                    d["gemini"] += 1
+                elif model.startswith("Emergent"):
+                    d["fallback"] += 1
+    out = sorted(stats.values(), key=lambda d: d["date"], reverse=True)
+    for d in out:
+        d["success_rate"] = round((d["total"] - d["failed"]) * 100 / d["total"], 1) if d["total"] else 0
+    return out
+
+
+@api_router.get("/admin/ai-usage")
+async def admin_ai_usage(admin=Depends(require_admin)):
+    days = await asyncio.to_thread(_read_cv_usage, 30)
+    return {"days": days}
 
 
 @api_router.post("/cv/parse")
