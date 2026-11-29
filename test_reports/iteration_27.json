@@ -1,0 +1,45 @@
+{
+  "summary": "Backend-only test of security fixes C1-C4, the CV_PROCESSED log line and regression on preview. 21/21 tests pass (12 HTTP tests + 9 unit tests). MAIN FINDING: the preview backend process runs with APP_ENV=production, MSG91 widget keys and Razorpay TEST keys (rzp_test_...). These come from the pod environment, not backend/.env. So preview behaves like production: the preview any-OTP shortcut is OFF (verify-otp with 123456 returns 400 'OTP verification failed'), request-otp returns 400 (MSG91 widget branch), and create-order returns mock:false with real Razorpay test orders. Real OTP login over HTTP was not possible without SMS, so the HTTP tests used JWTs minted with JWT_SECRET for TEST_ users I inserted (the same method as /app/memory/make_admin_token.py). C1: a cv_unlock order verified with body purpose='subscription' and seeker_id='bogus-seeker' unlocked the saved seeker. The response purpose was cv_unlock, and company/status and the user record kept subscribed=false. A bad signature returned 400 'Payment verification failed' and the order stayed 'created'. A valid HMAC_SHA256(secret, order_id|payment_id) was accepted. A replay returned 400 'This order has already been used'. Another user's order returned 404 and an unknown order returned 404. A subscription order verified with body purpose=cv_unlock still granted the subscription, because the saved purpose is used. C2: _is_preview returns False when IS_PRODUCTION is true (unit test, plus a live 400 on the preview URL). It returns True only when the pod host is *.preview.emergentcf.cloud AND the forwarded host is *.preview.emergentagent.com. C3: the unit test with a mocked httpx response passed all cases: match, +91 formatting, different number, fewer than 10 digits, empty, missing 91 prefix, type=error and no token. C4: request-otp calls 1-5 returned 400 (MSG91 branch). The 6th returned 429 'Too many OTP requests', even when the number was written as '+91 <num>'. Requests older than 10 minutes are not counted. After 5 failed verifies the OTP record is deleted and count=5; the 6th returns 429 'Too many wrong attempts'. An inserted count:5 record blocks verify; a record older than 10 minutes is reset. A new request-otp clears attempts. A successful login (in-process call with the MSG91 check mocked) clears otp_attempts and deletes the OTP. CV log: 'CV_PROCESSED timestamp=... seafarer_id=<id> model=Gemini (gemini-3.8-flash) status=success' and 'model=Emergent fallback (gpt-5.4) status=success' were both seen (Gemini returned 503 once and the fallback worked). An unreadable PDF logged 'model=none status=failed (unreadable file)'. Regression: /api/auth/me (and 401 without a token), /api/matches for company and seeker, and /api/browse all return 200.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "Preview environment (pod env)", "issue": "APP_ENV=production, real MSG91 widget keys and Razorpay keys are injected into the PREVIEW backend process environment. IS_PRODUCTION is therefore true on preview. Effects: the preview any-OTP shortcut (C2) is disabled, the demo/test OTP is never available, every login on preview needs a real SMS, and payments go through real Razorpay (test-mode) orders. This is probably not what was intended for preview. It is also why the review assumption 'preview, APP_ENV not production' did not hold.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/cv/parse", "issue": "No timeout on the AI call. One Gemini parse took about 114s (LiteLLM 18:13:04 -> CV_PROCESSED 18:14:58), so the preview ingress returned a Cloudflare 502 to the client after about 60s. The CV was still parsed and saved on the server. Later runs took 7-12s (the Emergent fallback after a Gemini 503). Suggest passing a timeout to llm_send (for example 45s) so the Emergent fallback runs before the ingress cuts off."},
+      {"endpoint": "POST /api/pay/verify (cv_unlock)", "issue": "_do_unlock(user, seeker, UNLOCK_PRICE) inserts a SECOND payments document (type cv_unlock, no order_id) next to the order document now marked paid. Each paid unlock is counted twice in /dashboard, /my-data exports and any revenue sums."},
+      {"endpoint": "company_is_paying() (server.py ~1010)", "issue": "Counts any payments doc with type cv_unlock, including unpaid orders with status 'created'. A company can create an order without paying and be treated as 'paying' for proactive alerts. Filter on status 'paid', or skip records that have an order_id but are not paid."},
+      {"endpoint": "_gemini_alert", "issue": "When Gemini fails (a 503 was seen during the test), support@ is emailed (throttled to once every 6h). One such alert may have been sent during this test run. This is expected behaviour, noted for awareness."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_security_fixes_c1_c4.py",
+    "/app/backend/tests/test_security_unit_c2_c3_c4.py",
+    "/app/test_reports/pytest/security_fixes.xml"
+  ],
+  "action_items": [
+    "Decide whether preview should really run with APP_ENV=production plus live MSG91/Razorpay env vars. If not, remove or override APP_ENV in the preview pod env (it is not in backend/.env) so the C2 preview shortcut and mock payments work as designed.",
+    "Add a timeout to the AI call in /api/cv/parse (llm_send timeout=...) so slow Gemini responses fall back before the about-60s ingress 502.",
+    "Avoid the duplicate payments document in the verified cv_unlock path (_do_unlock amount insert plus the paid order doc).",
+    "company_is_paying should ignore unpaid 'created' orders."
+  ],
+  "critical_code_review_comments": [
+    "C1 implementation is correct: the purpose and seeker_id come from the saved order, the order is looked up by order_id AND user_id, and the claim is atomic (status $ne paid), so a race cannot double-claim. The signature is checked in both the prod and non-prod Razorpay branches.",
+    "C1: for cv_unlock with a missing seeker, the 404 is raised AFTER a successful signature check but BEFORE the claim, so a paid order can be left unclaimed if the seeker is deleted. This is an edge case worth logging or refunding.",
+    "C4: the request limit counts calls that end in 400 (MSG91 branch), which is good for abuse protection. With the MSG91 widget, the client sends the SMS directly, so the server-side request limit does not actually throttle SMS sending.",
+    "C4: otp_requests and otp_attempts have no TTL index, so the collections grow without bound. Add a TTL index on 'at' / 'first_at' (stored as ISO strings now; TTL needs a Date type).",
+    "verify_otp preview branch: when _is_preview is true, failures are never recorded. This is acceptable because it is gated by not IS_PRODUCTION.",
+    "server.py is 2630+ lines; it should be split into modules (auth, payments, cv)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_security_fixes_c1_c4.py",
+    "/app/backend/tests/test_security_unit_c2_c3_c4.py"
+  ],
+  "success_rate": {"backend": "100% (21/21 tests); 1 environment/config issue + 3 minor code issues reported", "frontend": "N/A (not requested)"},
+  "test_credentials": "test_credentials.md says any OTP works on preview, but this is currently FALSE because APP_ENV=production is set in the preview pod env. Use JWT minting (make_admin_token.py style, JWT_SECRET from backend/.env) for API tests.",
+  "seed_data_creation": "TEST_<uuid> users (inserted directly) with seekers/providers/payments/unlocks/documents/parsed_cvs/invoices plus otp_* records for random 7xxxxxxxxx numbers. All were deleted by id after the runs; verified 0 TEST_ records remain. One orphan parsed_cvs record from the 502 run was cleaned manually. Uploaded object-storage blobs for the test CVs cannot be deleted via the API and remain in storage. Razorpay TEST-mode orders were created (no money moved).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The preview backend runs with APP_ENV=production, MSG91 and rzp_test keys (read via /proc/<uvicorn pid>/environ). Tests read RAZORPAY_KEY_SECRET from the process env to sign HMAC(order_id|payment_id). Run with: cd /app/backend && python -m pytest tests/test_security_fixes_c1_c4.py tests/test_security_unit_c2_c3_c4.py -n 0. cv/parse is called via localhost:8001 because the ingress can return 502 on slow Gemini calls. The unit test imports server in-process and patches httpx.AsyncClient and _verify_msg91_access_token.",
+  "rca of the issue": "The C2 preview shortcut does not work on preview because server.py:39 reads APP_ENV from the process env and finds 'production' (injected by the pod env, not backend/.env, and load_dotenv does not override it). IS_PRODUCTION=True makes _is_preview() return False by design, and OTP_TEST_MODE is forced off. Fix: remove APP_ENV=production from the preview environment, or make the preview pod not inherit the deployment env vars."
+}
