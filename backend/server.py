@@ -475,13 +475,59 @@ async def me(user=Depends(get_current_user)):
     return user
 
 
+# ---------------- AI (Gemini with own key, Emergent key fallback) ----------------
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_ALERT_GAP = timedelta(hours=6)
+
+
+async def _gemini_alert(reason: str):
+    """Emails support (at most every 6h) when the Gemini key is missing or failing and the Emergent fallback was used."""
+    now = datetime.now(timezone.utc)
+    rec = await db.settings.find_one({"key": "gemini_alert"}, {"_id": 0}) or {}
+    last = rec.get("at")
+    if last and now - datetime.fromisoformat(last) < GEMINI_ALERT_GAP:
+        return
+    await db.settings.update_one({"key": "gemini_alert"}, {"$set": {"at": now.isoformat(), "reason": reason[:300]}}, upsert=True)
+    try:
+        from support_email import send_email, SUPPORT_EMAIL
+        await send_email(to=SUPPORT_EMAIL, subject="CrewingConnect: Gemini API key needs attention",
+                         html=("<p>The app could not use your Gemini API key, so the Emergent key was used as a fallback.</p>"
+                               f"<p><b>Reason:</b> {reason[:300].replace('<', '&lt;')}</p>"
+                               "<p>Please check your Gemini key, quota or billing in Google AI Studio.</p>"))
+    except Exception as e:
+        logger.error(f"Gemini alert email failed: {e}")
+
+
+async def llm_send(system: str, msg, timeout: Optional[float] = None) -> str:
+    from emergentintegrations.llm.chat import LlmChat
+
+    async def run(key, provider, model):
+        chat = LlmChat(api_key=key, session_id=str(uuid.uuid4()), system_message=system).with_model(provider, model)
+        coro = chat.send_message(msg)
+        resp = await (asyncio.wait_for(coro, timeout=timeout) if timeout else coro)
+        return resp if isinstance(resp, str) else str(resp)
+
+    if GEMINI_API_KEY:
+        try:
+            return await run(GEMINI_API_KEY, "gemini", GEMINI_MODEL)
+        except Exception as e:
+            logger.warning(f"Gemini call failed, falling back to Emergent key: {e}")
+            await _gemini_alert(f"Gemini request failed: {e}")
+    else:
+        await _gemini_alert("GEMINI_API_KEY is not set")
+    if not EMERGENT_LLM_KEY:
+        raise RuntimeError("No AI key available")
+    return await run(EMERGENT_LLM_KEY, "openai", "gpt-5.4")
+
+
 # ---------------- AI summary ----------------
 async def generate_ai_summary(role: str, data: dict) -> str:
     fallback = build_template_summary(role, data)
-    if not EMERGENT_LLM_KEY:
+    if not (GEMINI_API_KEY or EMERGENT_LLM_KEY):
         return fallback
     try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        from emergentintegrations.llm.chat import UserMessage
         if role == "seeker":
             sys = ("You are a maritime crewing assistant. Write a crisp, professional 2-3 sentence "
                    "profile summary for a seafarer job seeker based on the JSON data. Highlight rank, "
@@ -492,10 +538,7 @@ async def generate_ai_summary(role: str, data: dict) -> str:
                    "crew requirement summary for a shipping company based on the JSON data. Highlight "
                    "the required rank, vessel type, experience, certification preferences and joining "
                    "timeline. Do not invent facts. Keep under 60 words.")
-        chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=str(uuid.uuid4()), system_message=sys).with_model("openai", "gpt-5.4")
-        msg = UserMessage(text=f"Data: {data}")
-        resp = await asyncio.wait_for(chat.send_message(msg), timeout=12)
-        text = resp if isinstance(resp, str) else str(resp)
+        text = await llm_send(sys, UserMessage(text=f"Data: {data}"), timeout=12)
         return text.strip() or fallback
     except Exception as e:
         logger.warning(f"AI summary failed: {e}")
@@ -2017,16 +2060,13 @@ def _clean_json(text: str) -> dict:
 
 
 async def parse_cv_with_ai(text: Optional[str], image_b64: Optional[str]) -> dict:
-    from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
-    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=str(uuid.uuid4()),
-                   system_message=CV_SYSTEM_PROMPT).with_model("openai", "gpt-5.4")
+    from emergentintegrations.llm.chat import UserMessage, ImageContent
     if image_b64:
         msg = UserMessage(text="Extract this seafarer CV into the JSON schema. It may be scanned or handwritten.",
                           file_contents=[ImageContent(image_base64=image_b64)])
     else:
         msg = UserMessage(text="Extract this CV text into the JSON schema:\n\n" + (text or ""))
-    resp = await chat.send_message(msg)
-    return _clean_json(resp if isinstance(resp, str) else str(resp))
+    return _clean_json(await llm_send(CV_SYSTEM_PROMPT, msg))
 
 
 SEA_KEYS = ["company", "vessel_name", "vessel_type", "rank", "grt_bhp", "from_date", "to_date", "months"]

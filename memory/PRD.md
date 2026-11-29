@@ -244,3 +244,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - 2026-11: OtpHelp ("Didn't receive OTP?" after 30s -> Resend / Change mobile number) in chat (both roles) + LoginDialog.
 - 2026-11: Chat order now mobile -> OTP first for both roles (seeker rank moved after OTP; provider RPSL after OTP). Change mobile number re-asks only the number, keeps answers, sends fresh OTP.
 - 2026-11: ContactSupport shows WhatsApp icon only (email icon removed).
+- 2026-11: AI (profile summary + CV reading) now via llm_send(): user GEMINI_API_KEY with gemini-3.8-flash, fallback Emergent key (openai gpt-5.4) + email alert to SUPPORT_EMAIL (max every 6h, settings.gemini_alert). Emergent key still required for object storage. At setup Gemini 3.8 Flash returned 503 high demand -> fallback worked.
