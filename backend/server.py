@@ -367,11 +367,44 @@ async def require_admin(user=Depends(get_current_user)):
 
 
 # ---------------- Auth endpoints ----------------
+OTP_LIMIT = 5
+OTP_WINDOW = timedelta(minutes=10)
+
+
+async def _enforce_otp_request_limit(key: str):
+    since = (datetime.now(timezone.utc) - OTP_WINDOW).isoformat()
+    if await db.otp_requests.count_documents({"mobile_key": key, "at": {"$gte": since}}) >= OTP_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many OTP requests. Please try again in 10 minutes.")
+    await db.otp_requests.insert_one({"mobile_key": key, "at": datetime.now(timezone.utc).isoformat()})
+    await db.otp_attempts.delete_one({"mobile_key": key})  # new OTP -> fresh verify attempts
+
+
+async def _check_verify_attempts(key: str):
+    rec = await db.otp_attempts.find_one({"mobile_key": key}, {"_id": 0})
+    if not rec:
+        return
+    if rec.get("first_at", "") < (datetime.now(timezone.utc) - OTP_WINDOW).isoformat():
+        await db.otp_attempts.delete_one({"mobile_key": key})
+        return
+    if rec.get("count", 0) >= OTP_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many wrong attempts. Please request a new OTP.")
+
+
+async def _record_failed_attempt(key: str):
+    rec = await db.otp_attempts.find_one_and_update(
+        {"mobile_key": key},
+        {"$inc": {"count": 1}, "$setOnInsert": {"first_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True, return_document=True)
+    if rec and rec.get("count", 0) >= OTP_LIMIT:
+        await db.otps.delete_one({"mobile_key": key})  # invalidate the OTP after max attempts
+
+
 @api_router.post("/auth/request-otp")
 async def request_otp(req: OTPRequest, request: Request):
     digits = "".join(c for c in req.mobile if c.isdigit())
     if len(digits) < 10 or len(digits) > 15:
         raise HTTPException(status_code=400, detail="Mobile number must be 10–15 digits")
+    await _enforce_otp_request_limit(mobile_key(req.mobile))
     test = otp_test_mode(request)
     logger.info(f"request-otp mobile=***{digits[-4:]} test_mode={test} msg91={msg91_enabled()} prod={IS_PRODUCTION}")
     if test:
@@ -421,14 +454,17 @@ async def attribute_referral(ref_code: str, new_user_id: str):
 @api_router.post("/auth/verify-otp")
 async def verify_otp(req: OTPVerify, request: Request):
     key = mobile_key(req.mobile)
-    if _is_preview(request):
+    await _check_verify_attempts(key)
+    if _is_preview(request) and not IS_PRODUCTION:
         if not (req.otp or "").strip():  # preview only: any code is accepted
             raise HTTPException(status_code=400, detail="Please enter the OTP")
     elif OTP_TEST_MODE:
         if (req.otp or "").strip() != TEST_OTP:
+            await _record_failed_attempt(key)
             raise HTTPException(status_code=400, detail="Invalid OTP")
     elif msg91_enabled():
         if not await _verify_msg91_access_token(req.mobile, req.access_token):
+            await _record_failed_attempt(key)
             raise HTTPException(status_code=400, detail="OTP verification failed. Please try again.")
     elif IS_PRODUCTION:
         # Production: validate against the real OTP provider only. Never accept a demo OTP.
@@ -436,12 +472,16 @@ async def verify_otp(req: OTPVerify, request: Request):
             raise HTTPException(status_code=503,
                                 detail="Login is temporarily unavailable. Please try again later.")
         if not await _verify_otp_via_provider(req.mobile, req.otp):
+            await _record_failed_attempt(key)
             raise HTTPException(status_code=400, detail="Invalid OTP")
     else:
         record = await db.otps.find_one({"mobile_key": key}, {"_id": 0}) \
             or await db.otps.find_one({"mobile": req.mobile}, {"_id": 0})
         if not record or record["otp"] != req.otp:
+            await _record_failed_attempt(key)
             raise HTTPException(status_code=400, detail="Invalid OTP")
+    await db.otp_attempts.delete_one({"mobile_key": key})
+    await db.otps.delete_one({"mobile_key": key})  # one-time use
     # Look up user by canonical key first, then fall back to legacy exact-mobile match.
     user = await db.users.find_one({"mobile_key": key}, {"_id": 0}) \
         or await db.users.find_one({"mobile": req.mobile}, {"_id": 0})
@@ -838,7 +878,7 @@ def _is_preview(request: Request) -> bool:
     # Preview pods only: both the routed pod host and the public host must be Emergent preview domains.
     pod_host = (request.headers.get("host") or "").split(":")[0].strip().lower()
     public_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].split(":")[0].strip().lower()
-    return pod_host.endswith(PREVIEW_POD_SUFFIX) and public_host.endswith(PREVIEW_HOST_SUFFIX)
+    return not IS_PRODUCTION and pod_host.endswith(PREVIEW_POD_SUFFIX) and public_host.endswith(PREVIEW_HOST_SUFFIX)
 
 
 def otp_test_mode(request: Request) -> bool:
@@ -878,7 +918,7 @@ async def _verify_msg91_access_token(mobile: str, token: Optional[str]) -> bool:
         return False
     verified = "".join(ch for ch in str(data.get("message", "")) if ch.isdigit())
     # MSG91 returns the verified identifier; it must match the number the user is logging in with.
-    if len(verified) >= 10 and verified != _msg91_mobile(mobile):
+    if len(verified) < 10 or verified != _msg91_mobile(mobile):
         logger.warning(f"MSG91 token identifier mismatch: token={verified} login={_msg91_mobile(mobile)}")
         return False
     return True
@@ -1440,6 +1480,10 @@ async def verify_payment(body: VerifyIn, user=Depends(get_current_user)):
     rec = await db.payments.find_one({"order_id": body.order_id, "user_id": user["id"]}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Order not found")
+    if rec.get("status") == "paid":
+        raise HTTPException(status_code=400, detail="This order has already been used")
+    # Trust only what was saved at order creation, never the browser's purpose/seeker_id.
+    purpose, seeker_id = rec.get("type"), rec.get("seeker_id")
     if IS_PRODUCTION:
         # Production: real Razorpay signature verification is mandatory; mock/demo orders are rejected.
         if not razorpay_enabled() or rec.get("mock"):
@@ -1459,18 +1503,23 @@ async def verify_payment(body: VerifyIn, user=Depends(get_current_user)):
                 "razorpay_signature": body.razorpay_signature}))
         except Exception:
             raise HTTPException(status_code=400, detail="Payment verification failed")
-    now = datetime.now(timezone.utc).isoformat()
-    await db.payments.update_one({"order_id": body.order_id},
-                                 {"$set": {"status": "paid", "paid_at": now,
-                                           "payment_id": body.razorpay_payment_id}})
-    if body.purpose == "cv_unlock":
-        seeker = await db.seekers.find_one({"id": body.seeker_id}, {"_id": 0})
+    seeker = None
+    if purpose == "cv_unlock":
+        seeker = await db.seekers.find_one({"id": seeker_id}, {"_id": 0}) if seeker_id else None
         if not seeker:
             raise HTTPException(status_code=404, detail="Profile not found")
-        await _do_unlock(user["id"], body.seeker_id, UNLOCK_PRICE)
+    now = datetime.now(timezone.utc).isoformat()
+    claimed = await db.payments.update_one({"order_id": body.order_id, "user_id": user["id"],
+                                            "status": {"$ne": "paid"}},
+                                           {"$set": {"status": "paid", "paid_at": now,
+                                                     "payment_id": body.razorpay_payment_id}})
+    if not claimed.modified_count:
+        raise HTTPException(status_code=400, detail="This order has already been used")
+    if purpose == "cv_unlock":
+        await _do_unlock(user["id"], seeker_id, UNLOCK_PRICE)
         return {"success": True, "purpose": "cv_unlock", "amount": UNLOCK_PRICE,
                 "cv": redact_seeker(seeker, True)}
-    if body.purpose == "get_noticed":
+    if purpose == "get_noticed":
         await _apply_get_noticed(user["id"])
         return {"success": True, "purpose": "get_noticed", "amount": GET_NOTICED_PRICE, "eligible": True}
     expiry = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()

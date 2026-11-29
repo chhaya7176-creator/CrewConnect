@@ -245,3 +245,10 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - 2026-11: Chat order now mobile -> OTP first for both roles (seeker rank moved after OTP; provider RPSL after OTP). Change mobile number re-asks only the number, keeps answers, sends fresh OTP.
 - 2026-11: ContactSupport shows WhatsApp icon only (email icon removed).
 - 2026-11: AI (profile summary + CV reading) now via llm_send(): user GEMINI_API_KEY with gemini-3.8-flash, fallback Emergent key (openai gpt-5.4) + email alert to SUPPORT_EMAIL (max every 6h, settings.gemini_alert). Emergent key still required for object storage. At setup Gemini 3.8 Flash returned 503 high demand -> fallback worked.
+
+## 2026-11 Security hardening (server.py only, untested per user)
+- C1 /pay/verify uses saved order type/seeker_id, rejects replay (atomic status claim)
+- C2 _is_preview requires not IS_PRODUCTION
+- C3 MSG91 token must return matching >=10 digit number
+- C4 OTP limits: 5 requests/10min per number (otp_requests), 5 failed verifies then OTP invalidated (otp_attempts)
+- Backlog: M1-M5 from security review (company contacts scraping, unlock abuse, unauth /ai/summary, token in URL, upload allow-list)
