@@ -9,6 +9,7 @@ import io
 import re
 import json
 import asyncio
+import contextvars
 import secrets
 import base64
 import logging
@@ -519,6 +520,7 @@ async def me(user=Depends(get_current_user)):
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_ALERT_GAP = timedelta(hours=6)
+LLM_MODEL_USED = contextvars.ContextVar("llm_model_used", default="none")
 
 
 async def _gemini_alert(reason: str):
@@ -550,6 +552,7 @@ async def llm_send(system: str, msg, timeout: Optional[float] = None) -> str:
 
     if GEMINI_API_KEY:
         try:
+            LLM_MODEL_USED.set(f"Gemini ({GEMINI_MODEL})")
             return await run(GEMINI_API_KEY, "gemini", GEMINI_MODEL)
         except Exception as e:
             logger.warning(f"Gemini call failed, falling back to Emergent key: {e}")
@@ -558,6 +561,7 @@ async def llm_send(system: str, msg, timeout: Optional[float] = None) -> str:
         await _gemini_alert("GEMINI_API_KEY is not set")
     if not EMERGENT_LLM_KEY:
         raise RuntimeError("No AI key available")
+    LLM_MODEL_USED.set("Emergent fallback (gpt-5.4)")
     return await run(EMERGENT_LLM_KEY, "openai", "gpt-5.4")
 
 
@@ -2256,6 +2260,11 @@ async def _store_cv(user_id: str, document_id: str, filename: str, data: dict, u
     return doc
 
 
+def _log_cv_processing(user_id: str, status: str):
+    logger.info(f"CV_PROCESSED timestamp={datetime.now(timezone.utc).isoformat()} seafarer_id={user_id} "
+                f"model={LLM_MODEL_USED.get()} status={status}")
+
+
 @api_router.post("/cv/parse")
 async def parse_cv(req: ParseRequest, user=Depends(get_current_user)):
     record = await db.documents.find_one({"id": req.document_id, "is_deleted": False}, {"_id": 0})
@@ -2269,12 +2278,16 @@ async def parse_cv(req: ParseRequest, user=Depends(get_current_user)):
     else:
         text = extract_text_from_bytes(raw, record["original_filename"])
         if not text:
+            _log_cv_processing(user["id"], "failed (unreadable file)")
             raise HTTPException(status_code=400, detail="Could not read text from this file. For scanned or handwritten CVs, upload an image (PNG/JPG).")
+    LLM_MODEL_USED.set("none")
     try:
         parsed = await parse_cv_with_ai(text, image_b64)
     except Exception as e:
         logger.error(f"CV parse failed: {e}")
+        _log_cv_processing(user["id"], "failed")
         raise HTTPException(status_code=502, detail="AI parsing failed. Please try again.")
+    _log_cv_processing(user["id"], "success")
     uncertain = parsed.pop("uncertain_fields", []) if isinstance(parsed, dict) else []
     data = merge_template(parsed)
     apply_dates(data)
