@@ -273,3 +273,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - verify-otp returns has_company_profile; LoginDialog shows Go to Dashboard / Post a New Opening; /?post=opening jumps ChatFlow to requirement form prefilled from latest requirement
 - One-number-one-role: create_provider also 409s if mobile/email on any seafarer profile or another company's profile (own company profiles allowed for new openings)
 - Company duplicate check moved to right after OTP and at email step (registration-check?role=provider); "Log in instead" button under duplicate error in ChatFlow opens LoginDialog
+- Chat OTP for existing account = login: seafarer -> /dashboard?view=seeker, company -> in-chat Go to Dashboard / Post a New Opening. Log in instead only for numbers on another account profile or duplicate email

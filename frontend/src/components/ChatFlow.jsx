@@ -66,6 +66,7 @@ export const ChatFlow = ({ onActiveChange }) => {
   const returningRef = useRef(false);
   const [otpFailed, setOtpFailed] = useState(false);
   const [blocked, setBlocked] = useState(null);
+  const [companyChoice, setCompanyChoice] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [rpslManual, setRpslManual] = useState(false);
   const [cfg, setCfg] = useState(null);
@@ -92,11 +93,9 @@ export const ChatFlow = ({ onActiveChange }) => {
     api.get("/config").then((r) => setCfg(r.data));
   }, []);
 
-  // Logged-in company chose "Post a New Opening" after login: jump straight to the requirement form.
-  useEffect(() => {
-    if (!cfg || !user || role) return;
-    if (new URLSearchParams(location.search).get("post") !== "opening") return;
-    navigate("/", { replace: true });
+  // Logged-in company chose "Post a New Opening": jump straight to the requirement form.
+  const startNewOpening = () => {
+    setCompanyChoice(false);
     api.get("/dashboard").then((r) => {
       const reqs = [...(r.data.provider_requirements || [])].sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
       const p = reqs[reqs.length - 1];
@@ -111,6 +110,13 @@ export const ChatFlow = ({ onActiveChange }) => {
       addBot(`Welcome back, <b>${p.company_name}</b>! Add your new opening below.`);
       pushBotStep(steps[j]);
     });
+  };
+
+  useEffect(() => {
+    if (!cfg || !user || role) return;
+    if (new URLSearchParams(location.search).get("post") !== "opening") return;
+    navigate("/", { replace: true });
+    startNewOpening();
   }, [cfg, user, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -416,6 +422,19 @@ export const ChatFlow = ({ onActiveChange }) => {
     if (s.key === "otp") {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
+        // Existing account with a valid OTP: treat as a login, not a registration error.
+        if (data.has_profile) {
+          login(data.token, data.user);
+          setOtpFailed(false);
+          if (data.has_company_profile) {
+            setCompanyChoice(true);
+            addBot("Welcome back! What would you like to do next?");
+          } else {
+            toast.success("Welcome back!");
+            navigate("/dashboard?view=seeker");
+          }
+          return;
+        }
         const chk = await api.get("/seeker/registration-check", { params: { role }, headers: { Authorization: `Bearer ${data.token}` } });
         if (chk.data.mobile_registered) {
           setOtpFailed(false);
@@ -820,7 +839,25 @@ export const ChatFlow = ({ onActiveChange }) => {
                 Log in instead
               </Button>
             )}
-            {blocked !== "mobile" && renderInput()}
+            {companyChoice ? (
+              <div className="space-y-3" data-testid="chat-company-choice">
+                <Button
+                  className="w-full bg-[#FF5A00] hover:bg-[#E04F00] rounded-full"
+                  onClick={() => navigate("/dashboard?view=provider")}
+                  data-testid="chat-choice-dashboard-btn"
+                >
+                  Go to Dashboard
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"
+                  onClick={startNewOpening}
+                  data-testid="chat-choice-post-opening-btn"
+                >
+                  Post a New Opening
+                </Button>
+              </div>
+            ) : blocked !== "mobile" && renderInput()}
           </div>
         )}
         <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} initialMobile={form.mobile} />
