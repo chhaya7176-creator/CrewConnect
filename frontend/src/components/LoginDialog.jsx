@@ -18,16 +18,20 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess, initialMobile }) =>
   const [stage, setStage] = useState("mobile");
   const [mobile, setMobile] = useState("");
   useEffect(() => {
-    if (open && initialMobile) { setStage("mobile"); setMobile(initialMobile); }
-  }, [open, initialMobile]);
+    if (!open || !initialMobile) return;
+    setStage("mobile");
+    setMobile(initialMobile);
+    const t = setTimeout(() => sendOtp(initialMobile), 0); // auto-send for "Log in instead"
+    return () => clearTimeout(t);
+  }, [open, initialMobile]); // eslint-disable-line react-hooks/exhaustive-deps
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [otpFailed, setOtpFailed] = useState(false);
 
-  const sendOtp = async () => {
+  const sendOtp = async (num = mobile) => {
     setLoading(true);
     try {
-      const data = await requestOtp(mobile);
+      const data = await requestOtp(num);
       toast.success(data.demo_otp ? `OTP sent (demo): ${data.demo_otp}` : (data.message || "OTP sent"));
       setStage("otp");
     } catch (e) {
@@ -118,7 +122,7 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess, initialMobile }) =>
             <Button
               className="w-full bg-[#FF5A00] hover:bg-[#E04F00] rounded-full"
               disabled={loading || mobile.length < 8}
-              onClick={sendOtp}
+              onClick={() => sendOtp()}
               data-testid="login-send-otp-btn"
             >
               {loading ? "Sending..." : "Send OTP"}
