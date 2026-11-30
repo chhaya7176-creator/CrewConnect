@@ -848,6 +848,12 @@ def score_bools(seeker: dict, req: dict) -> dict:
     }
 
 
+def passes_hard_filters(seeker: dict, req: dict) -> bool:
+    """Company matches: rank and vessel type must both match ("Any" vessel requirement accepts all)."""
+    b = score_bools(seeker, req)
+    return b["Rank"] and b["Vessel"]
+
+
 def match_score(seeker: dict, req: dict):
     b = score_bools(seeker, req)
     matched = [k for k, v in b.items() if v]
@@ -1236,6 +1242,8 @@ async def get_matches(view: str = Query(""), user=Depends(get_current_user)):
         seekers = await db.seekers.find(ACTIVE_FILTER, {"_id": 0}).to_list(2000)
         scored = []
         for s in seekers:
+            if not passes_hard_filters(s, provider):
+                continue
             pct, matched, gaps = match_score(s, provider)
             scored.append((pct, s, matched, gaps))
         scored.sort(key=lambda t: (t[0], t[1].get("boosted", False), t[1].get("created_at", "")), reverse=True)
@@ -1373,7 +1381,9 @@ async def browse_all(company: str = Query(None), view: str = Query(""), user=Dep
         seekers = await db.seekers.find(ACTIVE_FILTER, {"_id": 0}).to_list(2000)
         scored = []
         for s in seekers:
-            pct, m, g = match_score(s, provider) if provider else (0, [], SCORE_KEYS)
+            if not provider or not passes_hard_filters(s, provider):
+                continue
+            pct, m, g = match_score(s, provider)
             scored.append((pct, s, m, g))
         scored.sort(key=lambda t: (t[0], t[1].get("boosted", False), t[1].get("created_at", "")), reverse=True)
         result["matches"] = [{**redact_seeker(s, s["id"] in unlocked_ids),
