@@ -619,15 +619,22 @@ MOBILE_TAKEN_MSG = "This mobile number is already registered. Please log in inst
 EMAIL_TAKEN_MSG = "This email is already registered. Please log in instead."
 
 
-async def _registration_conflicts(user: dict, email: str = "") -> tuple:
-    """(mobile_taken, email_taken) across all seafarer and company profiles."""
+async def _registration_conflicts(user: dict, email: str = "", role: str = "seeker") -> tuple:
+    """(mobile_taken, email_taken) across all seafarer and company profiles.
+    For companies, their own existing company profiles are not a conflict (posting more openings)."""
+    uid = user["id"]
     digits = "".join(c for c in (user.get("mobile") or "") if c.isdigit())[-10:]
-    mob_q = {"$or": [{"user_id": user["id"]}] + ([{"mobile": {"$regex": re.escape(digits) + "$"}}] if len(digits) == 10 else [])}
-    mobile_taken = bool(await db.seekers.find_one(mob_q, {"_id": 1}) or await db.providers.find_one(mob_q, {"_id": 1}))
+    mob = [{"mobile": {"$regex": re.escape(digits) + "$"}}] if len(digits) == 10 else []
+    seeker_mob_q = {"$or": [{"user_id": uid}] + mob}
+    provider_mob_q = {"user_id": {"$ne": uid}, "$or": mob} if role == "provider" else seeker_mob_q
+    mobile_taken = bool(await db.seekers.find_one(seeker_mob_q, {"_id": 1})
+                        or (provider_mob_q.get("$or") and await db.providers.find_one(provider_mob_q, {"_id": 1})))
     email_taken = False
     if (email or "").strip():
         em_q = {"email": {"$regex": f"^{re.escape(email.strip())}$", "$options": "i"}}
-        email_taken = bool(await db.seekers.find_one(em_q, {"_id": 1}) or await db.providers.find_one(em_q, {"_id": 1}))
+        provider_em_q = {**em_q, "user_id": {"$ne": uid}} if role == "provider" else em_q
+        email_taken = bool(await db.seekers.find_one(em_q, {"_id": 1})
+                           or await db.providers.find_one(provider_em_q, {"_id": 1}))
     return mobile_taken, email_taken
 
 
@@ -662,6 +669,11 @@ async def create_seeker(profile: SeekerProfile, user=Depends(get_current_user)):
 
 @api_router.post("/provider/requirement")
 async def create_provider(req: ProviderRequirement, user=Depends(get_current_user)):
+    mobile_taken, email_taken = await _registration_conflicts(user, req.email or "", role="provider")
+    if mobile_taken:
+        raise HTTPException(status_code=409, detail=MOBILE_TAKEN_MSG)
+    if email_taken:
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN_MSG)
     doc = req.model_dump()
     doc["id"] = str(uuid.uuid4())
     doc["user_id"] = user["id"]

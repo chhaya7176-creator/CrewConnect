@@ -271,3 +271,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - GET /api/seeker/registration-check; POST /seeker/profile 409 if mobile/email on any seeker/provider profile
 - ChatFlow: seafarer blocked right after OTP (not logged in) and at email step
 - verify-otp returns has_company_profile; LoginDialog shows Go to Dashboard / Post a New Opening; /?post=opening jumps ChatFlow to requirement form prefilled from latest requirement
+- One-number-one-role: create_provider also 409s if mobile/email on any seafarer profile or another company's profile (own company profiles allowed for new openings)
