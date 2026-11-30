@@ -266,3 +266,8 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - /browse & /matches: no seafarer profile -> empty + needs_profile
 - /unlock-cv and create-order cv_unlock: company (provider profile) only
 - /documents upload: allow pdf,jpg,jpeg,png,docx + magic-byte check; content type set by server
+
+## 2026-11 Duplicate seafarer block + company login choice (untested)
+- GET /api/seeker/registration-check; POST /seeker/profile 409 if mobile/email on any seeker/provider profile
+- ChatFlow: seafarer blocked right after OTP (not logged in) and at email step
+- verify-otp returns has_company_profile; LoginDialog shows Go to Dashboard / Post a New Opening; /?post=opening jumps ChatFlow to requirement form prefilled from latest requirement

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -59,8 +59,9 @@ const buildProviderSteps = (cfg) => [
 ];
 
 export const ChatFlow = ({ onActiveChange }) => {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const returningRef = useRef(false);
   const [otpFailed, setOtpFailed] = useState(false);
   const [rpslManual, setRpslManual] = useState(false);
@@ -87,6 +88,27 @@ export const ChatFlow = ({ onActiveChange }) => {
   useEffect(() => {
     api.get("/config").then((r) => setCfg(r.data));
   }, []);
+
+  // Logged-in company chose "Post a New Opening" after login: jump straight to the requirement form.
+  useEffect(() => {
+    if (!cfg || !user || role) return;
+    if (new URLSearchParams(location.search).get("post") !== "opening") return;
+    navigate("/", { replace: true });
+    api.get("/dashboard").then((r) => {
+      const reqs = [...(r.data.provider_requirements || [])].sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+      const p = reqs[reqs.length - 1];
+      if (!p) return;
+      const steps = buildProviderSteps(cfg);
+      const j = steps.findIndex((f) => f.type === "multireq");
+      setForm({ mobile: p.mobile, company_name: p.company_name, email: p.email, is_rpsl: p.is_rpsl, rpsl_number: p.rpsl_number || "" });
+      returningRef.current = true;
+      setRole("provider");
+      setFlow(steps);
+      setIdx(j);
+      addBot(`Welcome back, <b>${p.company_name}</b>! Add your new opening below.`);
+      pushBotStep(steps[j]);
+    });
+  }, [cfg, user, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setMessages([
@@ -391,6 +413,14 @@ export const ChatFlow = ({ onActiveChange }) => {
     if (s.key === "otp") {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
+        if (role === "seeker") {
+          const chk = await api.get("/seeker/registration-check", { headers: { Authorization: `Bearer ${data.token}` } });
+          if (chk.data.mobile_registered) {
+            setOtpFailed(false);
+            addBot("⚠️ " + chk.data.mobile_message);
+            return;
+          }
+        }
         login(data.token, data.user);
         returningRef.current = !!data.has_profile;
         toast.success(data.has_profile ? "Welcome back! Let's finish your submission" : "Mobile verified");
@@ -407,6 +437,18 @@ export const ChatFlow = ({ onActiveChange }) => {
     if (s.key === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
       addBot("⚠️ Please enter a valid email address.");
       return;
+    }
+    if (s.key === "email" && role === "seeker") {
+      try {
+        const chk = await api.get("/seeker/registration-check", { params: { email: value } });
+        if (chk.data.email_registered) {
+          addBot("⚠️ " + chk.data.email_message);
+          return;
+        }
+      } catch (e) {
+        addBot("⚠️ " + otpError(e, "Could not check this email. Please try again."));
+        return;
+      }
     }
 
     // reaching review -> generate summary

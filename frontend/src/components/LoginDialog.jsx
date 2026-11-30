@@ -41,16 +41,20 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
   };
   const changeNumber = () => { setStage("mobile"); setOtp(""); setOtpFailed(false); };
 
+  const reset = () => { setStage("mobile"); setMobile(""); setOtp(""); setOtpFailed(false); };
+
   const verify = async () => {
     setLoading(true);
     try {
       const data = await verifyOtp(mobile, otp, { ref: getRef() });
       login(data.token, data.user);
       toast.success("Logged in successfully");
+      if (data.has_company_profile) {
+        setStage("choice");
+        return;
+      }
       onOpenChange(false);
-      setStage("mobile");
-      setMobile("");
-      setOtp("");
+      reset();
       onSuccess?.();
       navigate("/dashboard");
     } catch (e) {
@@ -59,6 +63,13 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const chooseNext = (path) => {
+    onOpenChange(false);
+    reset();
+    onSuccess?.();
+    navigate(path);
   };
 
   return (
@@ -71,7 +82,26 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
           </DialogDescription>
         </DialogHeader>
 
-        {stage === "mobile" ? (
+        {stage === "choice" ? (
+          <div className="space-y-3 pt-2" data-testid="login-company-choice">
+            <p className="text-sm text-[#8A8F9E]">What would you like to do next?</p>
+            <Button
+              className="w-full bg-[#FF5A00] hover:bg-[#E04F00] rounded-full"
+              onClick={() => chooseNext("/dashboard?view=provider")}
+              data-testid="login-choice-dashboard-btn"
+            >
+              Go to Dashboard
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"
+              onClick={() => chooseNext("/?post=opening")}
+              data-testid="login-choice-post-opening-btn"
+            >
+              Post a New Opening
+            </Button>
+          </div>
+        ) : stage === "mobile" ? (
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label className="text-sm">Mobile number</Label>

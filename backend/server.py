@@ -504,13 +504,13 @@ async def verify_otp(req: OTPVerify, request: Request):
         await db.users.update_one({"id": user["id"]}, {"$set": {"mobile_key": key}})
         user["mobile_key"] = key
     token = create_token(user["id"], user["mobile"])
-    has_profile = bool(await db.seekers.find_one({"user_id": user["id"]}, {"_id": 1})
-                       or await db.providers.find_one({"user_id": user["id"]}, {"_id": 1}))
+    has_company = bool(await db.providers.find_one({"user_id": user["id"]}, {"_id": 1}))
+    has_profile = has_company or bool(await db.seekers.find_one({"user_id": user["id"]}, {"_id": 1}))
     if req.role in ("seeker", "provider") and not has_profile:
         await db.users.update_one({"id": user["id"]}, {"$set": {"role": req.role}})
         user["role"] = req.role
     user["is_admin"] = user["mobile"] in ADMIN_MOBILES
-    return {"token": token, "user": user, "has_profile": has_profile}
+    return {"token": token, "user": user, "has_profile": has_profile, "has_company_profile": has_company}
 
 
 @api_router.get("/auth/me")
@@ -615,8 +615,36 @@ async def ai_summary(req: SummaryRequest, user=Depends(get_current_user)):
 
 
 # ---------------- Profile submission ----------------
+MOBILE_TAKEN_MSG = "This mobile number is already registered. Please log in instead."
+EMAIL_TAKEN_MSG = "This email is already registered. Please log in instead."
+
+
+async def _registration_conflicts(user: dict, email: str = "") -> tuple:
+    """(mobile_taken, email_taken) across all seafarer and company profiles."""
+    digits = "".join(c for c in (user.get("mobile") or "") if c.isdigit())[-10:]
+    mob_q = {"$or": [{"user_id": user["id"]}] + ([{"mobile": {"$regex": re.escape(digits) + "$"}}] if len(digits) == 10 else [])}
+    mobile_taken = bool(await db.seekers.find_one(mob_q, {"_id": 1}) or await db.providers.find_one(mob_q, {"_id": 1}))
+    email_taken = False
+    if (email or "").strip():
+        em_q = {"email": {"$regex": f"^{re.escape(email.strip())}$", "$options": "i"}}
+        email_taken = bool(await db.seekers.find_one(em_q, {"_id": 1}) or await db.providers.find_one(em_q, {"_id": 1}))
+    return mobile_taken, email_taken
+
+
+@api_router.get("/seeker/registration-check")
+async def seeker_registration_check(email: str = "", user=Depends(get_current_user)):
+    mobile_taken, email_taken = await _registration_conflicts(user, email)
+    return {"mobile_registered": mobile_taken, "email_registered": email_taken,
+            "mobile_message": MOBILE_TAKEN_MSG, "email_message": EMAIL_TAKEN_MSG}
+
+
 @api_router.post("/seeker/profile")
 async def create_seeker(profile: SeekerProfile, user=Depends(get_current_user)):
+    mobile_taken, email_taken = await _registration_conflicts(user, profile.email or "")
+    if mobile_taken:
+        raise HTTPException(status_code=409, detail=MOBILE_TAKEN_MSG)
+    if email_taken:
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN_MSG)
     doc = profile.model_dump()
     doc["id"] = str(uuid.uuid4())
     doc["user_id"] = user["id"]
