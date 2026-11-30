@@ -11,6 +11,7 @@ import { requestOtp as sendOtpCode, verifyOtp as verifyOtpCode, otpError } from 
 import { RankSelect } from "@/components/RankSelect";
 import { VesselTypeSelect } from "@/components/VesselTypeSelect";
 import { MultiRequirementForm } from "@/components/MultiRequirementForm";
+import { LoginDialog } from "@/components/LoginDialog";
 import { OtpHelp } from "@/components/OtpHelp";
 import { useAuth } from "@/context/AuthContext";
 import { Anchor, Send, Sparkles, Share2, LayoutDashboard, CheckCircle2, Ship, Building2, Upload, Undo2, Home } from "lucide-react";
@@ -64,6 +65,8 @@ export const ChatFlow = ({ onActiveChange }) => {
   const location = useLocation();
   const returningRef = useRef(false);
   const [otpFailed, setOtpFailed] = useState(false);
+  const [blocked, setBlocked] = useState(null);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [rpslManual, setRpslManual] = useState(false);
   const [cfg, setCfg] = useState(null);
   const [role, setRole] = useState(null);
@@ -413,13 +416,12 @@ export const ChatFlow = ({ onActiveChange }) => {
     if (s.key === "otp") {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
-        if (role === "seeker") {
-          const chk = await api.get("/seeker/registration-check", { headers: { Authorization: `Bearer ${data.token}` } });
-          if (chk.data.mobile_registered) {
-            setOtpFailed(false);
-            addBot("⚠️ " + chk.data.mobile_message);
-            return;
-          }
+        const chk = await api.get("/seeker/registration-check", { params: { role }, headers: { Authorization: `Bearer ${data.token}` } });
+        if (chk.data.mobile_registered) {
+          setOtpFailed(false);
+          setBlocked("mobile");
+          addBot("⚠️ " + chk.data.mobile_message);
+          return;
         }
         login(data.token, data.user);
         returningRef.current = !!data.has_profile;
@@ -438,13 +440,15 @@ export const ChatFlow = ({ onActiveChange }) => {
       addBot("⚠️ Please enter a valid email address.");
       return;
     }
-    if (s.key === "email" && role === "seeker") {
+    if (s.key === "email") {
       try {
-        const chk = await api.get("/seeker/registration-check", { params: { email: value } });
+        const chk = await api.get("/seeker/registration-check", { params: { email: value, role } });
         if (chk.data.email_registered) {
+          setBlocked("email");
           addBot("⚠️ " + chk.data.email_message);
           return;
         }
+        setBlocked(null);
       } catch (e) {
         addBot("⚠️ " + otpError(e, "Could not check this email. Please try again."));
         return;
@@ -807,9 +811,19 @@ export const ChatFlow = ({ onActiveChange }) => {
                 </button>
               ) : null;
             })()}
-            {renderInput()}
+            {blocked && (
+              <Button
+                className="w-full mb-3 bg-[#FF5A00] hover:bg-[#E04F00] rounded-full"
+                onClick={() => setLoginOpen(true)}
+                data-testid="chat-login-instead-btn"
+              >
+                Log in instead
+              </Button>
+            )}
+            {blocked !== "mobile" && renderInput()}
           </div>
         )}
+        <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
       </div>
     </div>
   );

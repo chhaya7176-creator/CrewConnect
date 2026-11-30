@@ -639,8 +639,8 @@ async def _registration_conflicts(user: dict, email: str = "", role: str = "seek
 
 
 @api_router.get("/seeker/registration-check")
-async def seeker_registration_check(email: str = "", user=Depends(get_current_user)):
-    mobile_taken, email_taken = await _registration_conflicts(user, email)
+async def seeker_registration_check(email: str = "", role: str = "seeker", user=Depends(get_current_user)):
+    mobile_taken, email_taken = await _registration_conflicts(user, email, role="provider" if role == "provider" else "seeker")
     return {"mobile_registered": mobile_taken, "email_registered": email_taken,
             "mobile_message": MOBILE_TAKEN_MSG, "email_message": EMAIL_TAKEN_MSG}
 
