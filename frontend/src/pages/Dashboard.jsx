@@ -86,6 +86,12 @@ export default function Dashboard() {
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onSuccess={loadDashboard} />
 
       <div className="max-w-[1600px] mx-auto px-5 sm:px-8 py-8">
+        <div
+          className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FF5A00] mb-6 pb-3 border-b border-white/10"
+          data-testid="dashboard-title"
+        >
+          {activeView === "provider" ? "Company Dashboard" : "Seafarer Dashboard"}
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
             <div className="text-xs font-data text-[#8A8F9E] uppercase tracking-widest mb-1">My Space</div>
