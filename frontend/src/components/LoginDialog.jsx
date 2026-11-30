@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,14 @@ import { getRef } from "@/lib/referral";
 import { ShieldCheck, Home } from "lucide-react";
 
 import { OtpHelp } from "@/components/OtpHelp";
-export const LoginDialog = ({ open, onOpenChange, onSuccess }) => {
+export const LoginDialog = ({ open, onOpenChange, onSuccess, initialMobile }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [stage, setStage] = useState("mobile");
   const [mobile, setMobile] = useState("");
+  useEffect(() => {
+    if (open && initialMobile) { setStage("mobile"); setMobile(initialMobile); }
+  }, [open, initialMobile]);
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [otpFailed, setOtpFailed] = useState(false);

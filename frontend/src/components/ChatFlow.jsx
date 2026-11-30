@@ -823,7 +823,7 @@ export const ChatFlow = ({ onActiveChange }) => {
             {blocked !== "mobile" && renderInput()}
           </div>
         )}
-        <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
+        <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} initialMobile={form.mobile} />
       </div>
     </div>
   );
