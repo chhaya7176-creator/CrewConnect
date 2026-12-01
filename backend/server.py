@@ -362,8 +362,23 @@ async def get_current_user(authorization: Optional[str] = Header(None)):
     user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
-    user["is_admin"] = user.get("mobile") in ADMIN_MOBILES
+    user["is_admin"] = await is_admin_mobile(user.get("mobile"))
     return user
+
+
+def _last10(m) -> str:
+    return "".join(c for c in (m or "") if c.isdigit())[-10:]
+
+
+async def get_admin_mobiles() -> list:
+    # Admin-panel setting overrides ADMIN_MOBILES env; takes effect on the next request.
+    rec = await db.settings.find_one({"key": "admin_mobiles"}, {"_id": 0})
+    return rec["mobiles"] if rec and rec.get("mobiles") else ADMIN_MOBILES
+
+
+async def is_admin_mobile(mobile) -> bool:
+    d = _last10(mobile)
+    return len(d) == 10 and d in {_last10(m) for m in await get_admin_mobiles()}
 
 
 async def require_admin(user=Depends(get_current_user)):
@@ -504,12 +519,15 @@ async def verify_otp(req: OTPVerify, request: Request):
         await db.users.update_one({"id": user["id"]}, {"$set": {"mobile_key": key}})
         user["mobile_key"] = key
     token = create_token(user["id"], user["mobile"])
+    user["is_admin"] = await is_admin_mobile(user["mobile"])
+    if user["is_admin"]:
+        # Admin number: admin console only, no seafarer/company profile handling.
+        return {"token": token, "user": user, "has_profile": False, "has_company_profile": False}
     has_company = bool(await db.providers.find_one({"user_id": user["id"]}, {"_id": 1}))
     has_profile = has_company or bool(await db.seekers.find_one({"user_id": user["id"]}, {"_id": 1}))
     if req.role in ("seeker", "provider") and not has_profile:
         await db.users.update_one({"id": user["id"]}, {"$set": {"role": req.role}})
         user["role"] = req.role
-    user["is_admin"] = user["mobile"] in ADMIN_MOBILES
     return {"token": token, "user": user, "has_profile": has_profile, "has_company_profile": has_company}
 
 
@@ -647,6 +665,8 @@ async def seeker_registration_check(email: str = "", role: str = "seeker", user=
 
 @api_router.post("/seeker/profile")
 async def create_seeker(profile: SeekerProfile, user=Depends(get_current_user)):
+    if user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="The admin number can't create a seafarer profile")
     mobile_taken, email_taken = await _registration_conflicts(user, profile.email or "")
     if mobile_taken:
         raise HTTPException(status_code=409, detail=MOBILE_TAKEN_MSG)
@@ -669,6 +689,8 @@ async def create_seeker(profile: SeekerProfile, user=Depends(get_current_user)):
 
 @api_router.post("/provider/requirement")
 async def create_provider(req: ProviderRequirement, user=Depends(get_current_user)):
+    if user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="The admin number can't create a company profile")
     mobile_taken, email_taken = await _registration_conflicts(user, req.email or "", role="provider")
     if mobile_taken:
         raise HTTPException(status_code=409, detail=MOBILE_TAKEN_MSG)
@@ -2457,7 +2479,7 @@ async def cv_pdf(cv_id: str, authorization: Optional[str] = Header(None), auth: 
     cv = await db.parsed_cvs.find_one({"id": cv_id}, {"_id": 0})
     if not cv:
         raise HTTPException(status_code=404, detail="CV not found")
-    is_admin = payload.get("mobile") in ADMIN_MOBILES
+    is_admin = await is_admin_mobile(payload.get("mobile"))
     if cv["user_id"] != payload["user_id"] and not is_admin:
         raise HTTPException(status_code=403, detail="Not allowed")
     pdf_bytes = build_cv_pdf(cv["data"])
@@ -2562,6 +2584,68 @@ def build_cv_pdf(data: dict) -> bytes:
 
 
 # ---------------- Admin ----------------
+class WipeIn(BaseModel):
+    confirm: str
+
+
+WIPE_PHRASE = "DELETE ALL DATA"
+
+
+def _strip_cv_log_lines() -> int:
+    import glob
+    removed = 0
+    for path in glob.glob(BACKEND_LOG_GLOB):
+        if path.endswith(".gz"):
+            continue
+        with open(path, "r+", encoding="utf-8", errors="ignore") as f:
+            lines = f.readlines()
+            kept = [ln for ln in lines if "CV_PROCESSED" not in ln]
+            f.seek(0)
+            f.writelines(kept)
+            f.truncate()
+        removed += len(lines) - len(kept)
+    return removed
+
+
+@api_router.post("/admin/wipe-data")
+async def admin_wipe_data(body: WipeIn, admin=Depends(require_admin)):
+    """Deletes every document in every collection (collections and indexes are kept)."""
+    if body.confirm != WIPE_PHRASE:
+        raise HTTPException(status_code=400, detail=f'Type "{WIPE_PHRASE}" to confirm')
+    logger.warning(f"DATA WIPE started by admin {admin['mobile']}")
+    counts = {}
+    for name in sorted(await db.list_collection_names()):
+        if name.startswith("system."):
+            continue
+        # Keep the admin-number setting so admin access isn't lost.
+        q = {"key": {"$ne": "admin_mobiles"}} if name == "settings" else {}
+        counts[name] = (await db[name].delete_many(q)).deleted_count
+    log_lines = await asyncio.to_thread(_strip_cv_log_lines)
+    logger.warning(f"DATA WIPE done by admin {admin['mobile']}: {counts}, gemini_log_lines={log_lines}")
+    return {"deleted": counts, "total": sum(counts.values()), "gemini_log_lines_removed": log_lines}
+
+
+class AdminMobileIn(BaseModel):
+    mobile: str
+
+
+@api_router.get("/admin/admin-mobile")
+async def admin_get_mobile(admin=Depends(require_admin)):
+    return {"mobiles": await get_admin_mobiles()}
+
+
+@api_router.put("/admin/admin-mobile")
+async def admin_set_mobile(body: AdminMobileIn, admin=Depends(require_admin)):
+    d = _last10(body.mobile)
+    if len("".join(c for c in body.mobile if c.isdigit())) != 10:
+        raise HTTPException(status_code=400, detail="Enter a valid 10-digit mobile number")
+    await db.settings.update_one({"key": "admin_mobiles"},
+                                 {"$set": {"mobiles": [d], "updated_by": admin["mobile"],
+                                           "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    logger.info(f"Admin mobile changed by {admin['mobile']} to {d}")
+    return {"mobiles": [d]}
+
+
 class PricingIn(BaseModel):
     strike_prices: bool
 

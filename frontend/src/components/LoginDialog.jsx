@@ -56,6 +56,13 @@ export const LoginDialog = ({ open, onOpenChange, onSuccess, initialMobile }) =>
       const data = await verifyOtp(mobile, otp, { ref: getRef() });
       login(data.token, data.user);
       toast.success("Logged in successfully");
+      if (data.user?.is_admin) {
+        onOpenChange(false);
+        reset();
+        onSuccess?.();
+        navigate("/admin");
+        return;
+      }
       if (data.has_company_profile) {
         setStage("choice");
         return;

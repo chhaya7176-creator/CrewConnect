@@ -49,14 +49,16 @@ export const Navbar = ({ onLogin, loginDisabled = false, hideHome = false }) => 
                   <ShieldCheck className="w-4 h-4" /> Admin
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                className="text-[#F3F4F6] hover:bg-white/5 hover:text-white gap-2"
-                onClick={() => navigate("/dashboard")}
-                data-testid="nav-dashboard-btn"
-              >
-                <LayoutDashboard className="w-4 h-4" /> Dashboard
-              </Button>
+              {!user.is_admin && (
+                <Button
+                  variant="ghost"
+                  className="text-[#F3F4F6] hover:bg-white/5 hover:text-white gap-2"
+                  onClick={() => navigate("/dashboard")}
+                  data-testid="nav-dashboard-btn"
+                >
+                  <LayoutDashboard className="w-4 h-4" /> Dashboard
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 className="text-[#8A8F9E] hover:bg-white/5 hover:text-white gap-2"

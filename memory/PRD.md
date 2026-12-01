@@ -275,3 +275,6 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Company duplicate check moved to right after OTP and at email step (registration-check?role=provider); "Log in instead" button under duplicate error in ChatFlow opens LoginDialog
 - Chat OTP for existing account = login: seafarer -> /dashboard?view=seeker, company -> in-chat Go to Dashboard / Post a New Opening. Log in instead only for numbers on another account profile or duplicate email
 - Company matches (/matches provider view, /browse company view): hard filter rank + vessel (Any vessel accepts all) via passes_hard_filters
+- Admin mobiles: db.settings key admin_mobiles overrides ADMIN_MOBILES env (last-10-digit compare); GET/PUT /api/admin/admin-mobile; Admin panel tab "Admin Access" (AdminMobileSetting.jsx). Requested ADMIN_MOBILES secret -> 9594274974
+- Admin "Danger Zone" tab (DataWipe.jsx) -> POST /api/admin/wipe-data {confirm:"DELETE ALL DATA"}: deletes all docs in all collections (keeps settings.admin_mobiles) + strips CV_PROCESSED log lines. Kept permanently per user. Preview admin set to 9594274974 via settings override
+- Admin number: verify-otp skips profile/role handling; create_seeker/create_provider 403 for admin; LoginDialog/ChatFlow route admin to /admin; Dashboard redirects admin to /admin; Navbar hides Dashboard for admin

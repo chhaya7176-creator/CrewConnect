@@ -45,6 +45,7 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (user?.is_admin) { navigate("/admin", { replace: true }); return; }
     if (!loading && !user) setLoginOpen(true);
     if (user) loadDashboard();
     // eslint-disable-next-line

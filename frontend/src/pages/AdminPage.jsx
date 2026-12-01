@@ -5,6 +5,8 @@ import { LoginDialog } from "@/components/LoginDialog";
 import { CVEditor } from "@/components/CVEditor";
 import { CrewAvailability } from "@/components/CrewAvailability";
 import { AiUsageReport } from "@/components/AiUsageReport";
+import { AdminMobileSetting } from "@/components/AdminMobileSetting";
+import { DataWipe } from "@/components/DataWipe";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -143,6 +145,20 @@ export default function AdminPage() {
             >
               Gemini Usage
             </button>
+            <button
+              onClick={() => setView("admin-access")}
+              className={`px-4 py-2 rounded-full text-sm border transition-colors ${view === "admin-access" ? "bg-[#0066FF] border-[#0066FF] text-white" : "border-white/10 text-[#8A8F9E] hover:text-white"}`}
+              data-testid="admin-view-admin-access"
+            >
+              Admin Access
+            </button>
+            <button
+              onClick={() => setView("danger")}
+              className={`px-4 py-2 rounded-full text-sm border transition-colors ${view === "danger" ? "bg-red-600 border-red-600 text-white" : "border-red-500/40 text-red-400 hover:text-white"}`}
+              data-testid="admin-view-danger"
+            >
+              Danger Zone
+            </button>
           </div>
         )}
 
@@ -214,6 +230,8 @@ export default function AdminPage() {
 
             {view === "availability" && <CrewAvailability />}
             {view === "ai-usage" && <AiUsageReport />}
+            {view === "admin-access" && <AdminMobileSetting />}
+            {view === "danger" && <DataWipe />}
 
             {view === "deletion" && (
               <div data-testid="admin-deletion-list">

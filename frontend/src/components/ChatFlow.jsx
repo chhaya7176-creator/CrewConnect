@@ -422,6 +422,11 @@ export const ChatFlow = ({ onActiveChange }) => {
     if (s.key === "otp") {
       try {
         const data = await verifyOtpCode(form.mobile, value, { role, ref: getRef() });
+        if (data.user?.is_admin) {
+          login(data.token, data.user);
+          navigate("/admin");
+          return;
+        }
         // Existing account with a valid OTP: treat as a login, not a registration error.
         if (data.has_profile) {
           login(data.token, data.user);
