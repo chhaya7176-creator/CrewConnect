@@ -254,10 +254,18 @@ export const ChatFlow = ({ onActiveChange }) => {
 
   const roleParam = new URLSearchParams(location.search).get("role");
   const companyAllowed = cfg?.company_registration_enabled !== false;
+  const seekerAllowed = cfg?.seafarer_registration_enabled !== false;
   const showProvider = companyAllowed && roleParam !== "seafarer";
-  const showSeeker = roleParam !== "company" || !showProvider;
+  const showSeeker = seekerAllowed && roleParam !== "company";
 
-  const roleBoxes = (
+  const roleBoxes = !showSeeker && !showProvider ? (
+    <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-sm animate-fade-up" data-testid="registration-paused">
+      New registrations are paused right now. Already registered?{" "}
+      <button onClick={() => setLoginOpen(true)} className="text-[#FF5A00] font-semibold underline" data-testid="registration-paused-login-btn">
+        Log in
+      </button>
+    </div>
+  ) : (
     <div className={`grid ${showSeeker && showProvider ? "grid-cols-2" : "grid-cols-1"} gap-3 animate-fade-up`} data-testid="role-select">
       {showSeeker && (
       <button

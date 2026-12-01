@@ -198,9 +198,11 @@ US_VISA_PROVIDER = ["Must Have", "Preferred", "Not Required"]
 async def get_config(request: Request):
     pricing = await db.settings.find_one({"key": "pricing"}, {"_id": 0}) or {}
     company_reg = await db.settings.find_one({"key": "company_registration"}, {"_id": 0}) or {}
+    seafarer_reg = await db.settings.find_one({"key": "seafarer_registration"}, {"_id": 0}) or {}
     test = otp_test_mode(request)
     return {
         "company_registration_enabled": company_reg.get("enabled", True),
+        "seafarer_registration_enabled": seafarer_reg.get("enabled", True),
         "strike_prices": pricing.get("strike_prices", True),
         "otp_mode": "test" if test else ("msg91_widget" if msg91_enabled() else "server"),
         "msg91_widget_id": MSG91_WIDGET_ID if msg91_enabled() and not test else None,
@@ -2633,10 +2635,19 @@ class CompanyRegIn(BaseModel):
 
 @api_router.put("/admin/company-registration")
 async def admin_set_company_registration(body: CompanyRegIn, admin=Depends(require_admin)):
-    await db.settings.update_one({"key": "company_registration"},
-                                 {"$set": {"enabled": body.enabled, "updated_by": admin["mobile"],
+    return await _set_registration_flag("company_registration", body.enabled, admin)
+
+
+@api_router.put("/admin/seafarer-registration")
+async def admin_set_seafarer_registration(body: CompanyRegIn, admin=Depends(require_admin)):
+    return await _set_registration_flag("seafarer_registration", body.enabled, admin)
+
+
+async def _set_registration_flag(key: str, enabled: bool, admin: dict):
+    await db.settings.update_one({"key": key},
+                                 {"$set": {"enabled": enabled, "updated_by": admin["mobile"],
                                            "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
-    return {"enabled": body.enabled}
+    return {"enabled": enabled}
 
 
 class AdminMobileIn(BaseModel):
