@@ -6,7 +6,7 @@ import uuid
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://crew-connect-136--4139elg6.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://maritime-crew-10--4b3v9b6d.preview.emergentagent.com").rstrip("/")
 API = f"{BASE_URL}/api"
 
 

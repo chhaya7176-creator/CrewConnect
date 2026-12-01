@@ -1,0 +1,143 @@
+<analysis>**original_problem_statement**: Continue building CrewingConnect, a maritime job-matching platform. Requests involve UI tweaks, security enforcement (OTP/Mock gates), creating a 30-day Crew Availability Cron Job (via MSG91 SMS/Email), enforcing sequential form validations, implementing complete role separation on dashboards, AI-generated profile summaries (Gemini/Emergent LLM), CV parsing, resolving critical backend security bugs (C1-C4, M1-M5), adding targeted marketing URL logic, duplicate registration handling, and building extensive admin functionalities (DB wipe, AI usage logs, dynamic admin mobile update, registration toggles).
+**PRODUCT REQUIREMENTS**: Maritime job-matching platform for Seafarers and Manning Companies. Features include OTP-based authentication (MSG91), AI-generated profile summaries (Gemini/Emergent LLM), CV unlocking, multi-row requirement posting, background cron jobs for crew availability, strict security rate limits, and strict role-based dashboard separation.
+
+**User's preferred language**: English (INSTRUCT next agent to respond in English only)
+
+**what currently exists?** 
+CrewingConnect is a full-stack platform (React + FastAPI + MongoDB). It features a Chatbot-style onboarding flow, strict role-based dashboards (Seafarer vs Company), MSG91 Widget-based OTP flow, and Razorpay payment gates. It uses an emergent cron job to queue and process 30-day crew availability checks (currently simulated pending user keys). CV parsing and AI summaries utilize Gemini 3.8 Flash with a fallback to the Emergent LLM key (gpt-4o). The platform now includes robust server-side security (OTP limits, payment validation checks), dynamic role-based landing URLs (), and a comprehensive Admin console capable of full DB wipes and configuration toggling.
+
+**Last working item**: 
+    - Last item agent was working: Validating Gemini and fallback model strings for CV parsing. Reverted an attempted upgrade to  (which threw a 404 deprecated error) back to . The fallback model was successfully updated to .
+    - Status: COMPLETED
+    - Agent Testing Done: Y
+    - Which testing method agent to use?: NA (Testing already done; tested via python script executing litellm chat directly).
+    - User Testing Done: Y
+
+**All Pending/In progress Issue list**:  
+  Issue 1: MSG91 Template IDs Missing for Availability Cron (P1)
+     - Attempted fixes: Agent built the cron logic () but it currently runs in simulated mode because the required MSG91 keys are absent from secrets.
+     - Next debug checklist: User needs to provide , , and reminder IDs via the Secrets panel.
+     - Why fix this issue and what will be achieved with the fix? Allows real SMS and Email 30-day availability checks to be sent to seafarers instead of just writing to logs.
+     - Status: USER VERIFICATION PENDING
+     - Is recurring issue? N
+     - Should Test frontend/backend/both after fix? backend (Only when user permits testing).
+     - Blocked on other issue: None
+
+  Issue 2: Stale automated backend test suite (P3 - Inherited from previous fork)
+     - Attempted fixes: None in this session.
+     - Next debug checklist: Update  to match new multi-row logic, sequential validations, and availability models.
+     - Why fix this issue and what will be achieved with the fix? Ensures CI health.
+     - Status: NOT STARTED
+     - Is recurring issue? Y
+     - Should Test frontend/backend/both after fix? backend
+
+**In progress Task List**: 
+None. 
+
+**Upcoming and Future Tasks**:
+    Future Tasks:
+    - Handle Twilio WhatsApp/SMS integration if MSG91 is ever deprecated (Logic is mocked/bypassed currently).
+
+**Completed work in this session**
+- Fixed critical security bugs (C1-C4): Razorpay payment validation exploit, Preview OTP bypass header override, MSG91 token bypass on number mismatch, and implemented OTP rate limiting.
+- Fixed medium security bugs (M1-M5): Restricted company contact scraping to completed profiles, restricted free CV unlocks to companies only, secured AI summary endpoint, enforced document ownership validation, and added file MIME-type allow-list.
+- Handled Duplicate Registrations: Enforced one-number/email-one-role platform-wide. Added a tailored Already registered. Log in instead flow immediately after OTP entry.
+- Added a Post a New Opening vs Go to Dashboard post-login fork for companies.
+- Admin Routing: Bypassed all seafarer/company checks for the admin number so it routes directly to  securely.
+- Developed Admin Tools: Added Gemini AI usage analytics tab, added dynamic Admin Mobile Number settings UI, and built a Danger Zone full-database wipe feature for clean resets.
+- Added Role-based Registration Links:  and  dynamically hide the opposite registration choices to support targeted marketing. Added Admin UI toggles to globally turn these off.
+- Blurred exact stat figures on the homepage layout.
+- AI Config Updates: Enforced a 45-second timeout on Gemini calls, falling back gracefully to the Emergent LLM Key ().
+
+**Earlier issues found/mentioned but not fixed**
+None.
+
+**Known issue recurrence from previous fork**
+  - Issue recurrence in previous fork: None
+  - Recurrence count: 0
+  - Status: NA
+
+**Code Architecture**
+- : FastAPI backend.  handles routes and core logic.  handles the cron job logic.
+- : React + Tailwind + Vite utilizing Shadcn UI.
+- : Platform cron configurations.
+
+**Key Technical Concepts**
+Frontend: React, TailwindCSS, Shadcn UI.
+Backend: FastAPI, AsyncIOMotorClient (MongoDB),  for Gemini Integration.
+Architecture: Single monolithic backend file () handling JWT auth, REST endpoints, Mock toggles, and strict security validation. Background task execution via Emergent platform crons.
+
+**key DB schema**
+  - : {id, mobile, role, ...}
+  - : {user_id, name, mobile, boosted, rank, vessel_type, sea_time, ...}
+  - : {user_id, company_name, is_rpsl, rpsl_number, ...}
+  - : {req_id, company_user_id, rank, vessel_type, ...} 
+  - : {key, value}
+
+**changes in tech stack**
+  - None
+
+**All files of reference** 
+  -  (Core logic, heavily modified for security fixes, duplicate handling, routing)
+  -  (Modified: Duplicate number handling, role-based URL parameters)
+  -  (Modified: Blurred stat figures)
+  -  (Created)
+  -  (Created)
+  -  (Created)
+  -  (Created)
+  -  (Modified: Added admin tabs)
+  -  (Viewed for auth state)
+
+**Areas that need refactoring**: 
+  -  is extremely bloated (>2800 lines) and urgently needs to be split into modular routers.
+
+**key api endpoints**
+  -  (Secured)
+  -  (Secured & Rate Limited)
+  -  (New Admin Endpoint)
+  -  (New Admin Endpoint)
+
+**Critical Info for New Agent** 
+- **STRICT TESTING & DEPLOY BAN**: The user has heavily emphasized Do not test. Do not deploy. Be surgical. throughout the entire session. **Adhere to this strictly**. Do not run the testing agent, test things locally (unless explicitly via  test commands with their permission), or trigger deployments unless instructed.
+- **Admin Setup**: The live and preview Admin mobile number is now dynamically adjustable in the DB via settings. It was recently set to .
+- **Targeted Marketing URLs**: The UI uses  or  to restrict viewable UI. If the user complains about missing options on these links, it is likely due to the Show Company/Seafarer Registration toggle being OFF in the Admin Panel settings, which was encountered in this session.
+
+**documents and test reports created in this job** 
+  -  (Security fixes testing)
+  -  (Temporary DB cleanup script executed)
+
+**Last 10 User Messages and any pending HUMAN messages** 
+ 1. (User) Sent screenshot noting  link wasn't showing the company onboarding flow.
+ 2. (Agent) Clarified the URL is working, but the Admin Show Company Registration toggle was turned OFF on the live site by the user. Instructed them to toggle it back ON.
+ 3. (User) Asked to blur out the three statistic numbers on the homepage.
+ 4. (Agent) Confirmed the request to only blur the numbers and keep the labels visible.
+ 5. (User) blur only the numbers. Go ahead
+ 6. (Agent) Applied Tailwind CSS blur utility to the numbers.
+ 7. (User) Asked which Gemini model is active and if the Emergent LLM fallback is running.
+ 8. (Agent) Detailed that  is active, fallback is  via Emergent LLM Key.
+ 9. (User) Asked to change to  and fallback to .
+ 10. **(LATEST)** (User) Asked to make a test call. Agent found  is a deprecated model (404 error) and suggested reverting to . User agreed (Go), agent reverted the change and user concluded with Ok.
+
+**Project Health Check:**
+  - Broken: Backend test suite (Stale).
+  - Mocked: Availability SMS/Emails (Missing MSG91 keys), Twilio logic.
+
+**3rd Party Integrations** 
+  - Gemini  (CV Parsing/Summary) — requires User API Key ()
+  - OpenAI GPT-4o (Fallback for CV Parsing/Summary) — uses Emergent LLM Key
+  - MSG91 (OTP Widget, SMS, Email) — requires User API Keys & Template IDs
+  - Razorpay (Payments) — requires User API Key
+
+**Testing status**
+  - Testing agent used after significant changes: YES (Once, then banned by user)
+  - Troubleshoot agent used after agent stuck in loop: NO
+  - Test files created: None
+  - Known regressions: None
+
+**Credentials to test flow:**
+  - Admin Mobile: 
+  - Regular User Mobile: Any 10-digit number.
+  - Preview Demo OTP:  (Preview environment accepts this strictly to bypass real SMS delivery).
+
+**What agent forgot to execute**
+Nothing. All tasks were successfully completed as directed.</analysis>
