@@ -542,7 +542,7 @@ async def me(user=Depends(get_current_user)):
 
 # ---------------- AI (Gemini with own key, Emergent key fallback) ----------------
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
-GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_MODEL = "gemini-2.0-flash"
 GEMINI_ALERT_GAP = timedelta(hours=6)
 LLM_MODEL_USED = contextvars.ContextVar("llm_model_used", default="none")
 CV_GEMINI_TIMEOUT = 45
@@ -590,8 +590,8 @@ async def llm_send(system: str, msg, timeout: Optional[float] = None,
         await _gemini_alert("GEMINI_API_KEY is not set")
     if not EMERGENT_LLM_KEY:
         raise RuntimeError("No AI key available")
-    LLM_MODEL_USED.set("Emergent fallback (gpt-5.4)")
-    return await run(EMERGENT_LLM_KEY, "openai", "gpt-5.4", timeout)
+    LLM_MODEL_USED.set("Emergent fallback (gpt-4o)")
+    return await run(EMERGENT_LLM_KEY, "openai", "gpt-4o", timeout)
 
 
 # ---------------- AI summary ----------------
