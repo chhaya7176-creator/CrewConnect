@@ -197,8 +197,10 @@ US_VISA_PROVIDER = ["Must Have", "Preferred", "Not Required"]
 @api_router.get("/config")
 async def get_config(request: Request):
     pricing = await db.settings.find_one({"key": "pricing"}, {"_id": 0}) or {}
+    company_reg = await db.settings.find_one({"key": "company_registration"}, {"_id": 0}) or {}
     test = otp_test_mode(request)
     return {
+        "company_registration_enabled": company_reg.get("enabled", True),
         "strike_prices": pricing.get("strike_prices", True),
         "otp_mode": "test" if test else ("msg91_widget" if msg91_enabled() else "server"),
         "msg91_widget_id": MSG91_WIDGET_ID if msg91_enabled() and not test else None,
@@ -2623,6 +2625,18 @@ async def admin_wipe_data(body: WipeIn, admin=Depends(require_admin)):
     log_lines = await asyncio.to_thread(_strip_cv_log_lines)
     logger.warning(f"DATA WIPE done by admin {admin['mobile']}: {counts}, gemini_log_lines={log_lines}")
     return {"deleted": counts, "total": sum(counts.values()), "gemini_log_lines_removed": log_lines}
+
+
+class CompanyRegIn(BaseModel):
+    enabled: bool
+
+
+@api_router.put("/admin/company-registration")
+async def admin_set_company_registration(body: CompanyRegIn, admin=Depends(require_admin)):
+    await db.settings.update_one({"key": "company_registration"},
+                                 {"$set": {"enabled": body.enabled, "updated_by": admin["mobile"],
+                                           "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    return {"enabled": body.enabled}
 
 
 class AdminMobileIn(BaseModel):

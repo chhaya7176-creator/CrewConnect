@@ -252,8 +252,14 @@ export const ChatFlow = ({ onActiveChange }) => {
     pushBotStep({ ...flow[j], bot: `Update your ${chipLabel(key)}:` });
   };
 
+  const roleParam = new URLSearchParams(location.search).get("role");
+  const companyAllowed = cfg?.company_registration_enabled !== false;
+  const showProvider = companyAllowed && roleParam !== "seafarer";
+  const showSeeker = roleParam !== "company" || !showProvider;
+
   const roleBoxes = (
-    <div className="grid grid-cols-2 gap-3 animate-fade-up" data-testid="role-select">
+    <div className={`grid ${showSeeker && showProvider ? "grid-cols-2" : "grid-cols-1"} gap-3 animate-fade-up`} data-testid="role-select">
+      {showSeeker && (
       <button
         onClick={() => startRole("seeker")}
         disabled={!cfg}
@@ -264,6 +270,8 @@ export const ChatFlow = ({ onActiveChange }) => {
         <div className="font-semibold text-sm">I'm a Seafarer</div>
         <div className="text-xs text-[#8A8F9E]">Looking for a shipping job</div>
       </button>
+      )}
+      {showProvider && (
       <button
         onClick={() => startRole("provider")}
         disabled={!cfg}
@@ -274,6 +282,7 @@ export const ChatFlow = ({ onActiveChange }) => {
         <div className="font-semibold text-sm">I'm Hiring Crew</div>
         <div className="text-xs text-[#8A8F9E]">Company / job provider</div>
       </button>
+      )}
     </div>
   );
 

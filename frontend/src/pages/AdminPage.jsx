@@ -7,6 +7,7 @@ import { CrewAvailability } from "@/components/CrewAvailability";
 import { AiUsageReport } from "@/components/AiUsageReport";
 import { AdminMobileSetting } from "@/components/AdminMobileSetting";
 import { DataWipe } from "@/components/DataWipe";
+import { CompanyRegToggle } from "@/components/CompanyRegToggle";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -230,7 +231,12 @@ export default function AdminPage() {
 
             {view === "availability" && <CrewAvailability />}
             {view === "ai-usage" && <AiUsageReport />}
-            {view === "admin-access" && <AdminMobileSetting />}
+            {view === "admin-access" && (
+              <div className="space-y-6">
+                <AdminMobileSetting />
+                <CompanyRegToggle />
+              </div>
+            )}
             {view === "danger" && <DataWipe />}
 
             {view === "deletion" && (
