@@ -233,8 +233,8 @@ export default function AdminPage() {
             {view === "ai-usage" && <AiUsageReport />}
             {view === "admin-access" && (
               <div className="space-y-6">
-                <AdminMobileSetting />
                 <CompanyRegToggle />
+                <AdminMobileSetting />
               </div>
             )}
             {view === "danger" && <DataWipe />}
