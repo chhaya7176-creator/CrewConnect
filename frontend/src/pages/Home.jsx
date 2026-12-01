@@ -60,10 +60,16 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-3 gap-4 mb-8">
-            {STATS.map((s) => (
+            {STATS.map((s, i) => (
               <div key={s.label} className="p-4 sm:p-6 rounded-xl border border-white/10 bg-[#0a1a2b]/45 backdrop-blur-md" data-testid={`stat-${s.label}`}>
                 <s.icon className="w-5 h-5 text-[#FF5A00] mb-3" />
-                <div className="font-heading font-extrabold text-2xl sm:text-3xl font-data">{s.value}</div>
+                <div
+                  className="font-heading font-extrabold text-2xl sm:text-3xl font-data blur-md select-none pointer-events-none"
+                  aria-hidden="true"
+                  data-testid={`home-stat-value-${i}`}
+                >
+                  {s.value.replace(/\d/g, "8")}
+                </div>
                 <div className="inline-flex items-center text-xs font-light text-[#FF7A2E] bg-[#FF5A00]/20 border border-[#FF5A00]/40 rounded-full px-2.5 py-0.5 mt-2">{s.label}</div>
               </div>
             ))}
