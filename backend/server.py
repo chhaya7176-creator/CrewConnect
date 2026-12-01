@@ -542,7 +542,7 @@ async def me(user=Depends(get_current_user)):
 
 # ---------------- AI (Gemini with own key, Emergent key fallback) ----------------
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_ALERT_GAP = timedelta(hours=6)
 LLM_MODEL_USED = contextvars.ContextVar("llm_model_used", default="none")
 CV_GEMINI_TIMEOUT = 45

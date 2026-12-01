@@ -280,3 +280,4 @@ WhatsApp + web platform connecting seafarer job seekers with shipping companies 
 - Admin number: verify-otp skips profile/role handling; create_seeker/create_provider 403 for admin; LoginDialog/ChatFlow route admin to /admin; Dashboard redirects admin to /admin; Navbar hides Dashboard for admin
 - Homepage ?role=seafarer / ?role=company shows only that option (ChatFlow roleBoxes). Admin Access tab toggle "Show Company Registration" -> PUT /api/admin/company-registration, exposed via /config company_registration_enabled (hides company option regardless of URL)
 - Admin Access: "Show Seafarer Registration" toggle (PUT /api/admin/seafarer-registration, config seafarer_registration_enabled). Role links never show the other role; if allowed option is off -> "New registrations are paused" + Log in
+- CV models: GEMINI_MODEL="gemini-3.8-flash" (2.0/2.5 flash retired, 404), fallback "gpt-4o" via Emergent key (verified with test calls)
